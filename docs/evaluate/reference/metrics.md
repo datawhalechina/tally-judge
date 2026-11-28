@@ -5,7 +5,7 @@ description: 按任务查找内置指标的插件 ID、样本输入、模型依�
 
 每个小节的标题都是可传给 `create_metric` 的完整插件 ID。数值指标默认越高越好，噪声敏感度越低越好。类别指标返回标签。结果为 `undefined` 表示该样本无法按指标定义计算分数。
 
-`llm` 指裁判语言模型，`embeddings` 指嵌入模型。标有 `text-distance` 的本地指标需要先安装 `uv add "tallyjudge[text-distance]"`。准备评测数据时，可先按手头材料选指标，再核对列名。[RAG 指标选择](/evaluate/rag/metrics) · [样本字段约定](/evaluate/reference/fields)
+`llm` 指裁判语言模型，`embeddings` 指嵌入模型。标有 `text-distance` 的本地指标需要先安装 `uv add "tallyjudge[text-distance]"`。准备评测数据时，可先按手头材料选指标，再核对列名。[RAG 指标选择](/evaluate/rag/metrics) · [样本字段约定](/evaluate/reference/fields) · [裁判提示词与语言](/evaluate/reference/judge-prompts)
 
 ## 检索命中与排序
 
@@ -172,6 +172,20 @@ description: 按任务查找内置指标的插件 ID、样本输入、模型依�
 **输入**　`reference`、`response`。
 
 **计算**　`embeddings`。**输出**　−1～1，设置阈值时为 0 或 1。
+
+## SQL 与查询结果
+
+### metric.sql.semantic_equivalence
+
+`response` 是候选 SQL，`reference` 是标准 SQL。`reference_contexts` 可选，每项是一段表结构说明。裁判模型读取两条 SQL 和表结构，语义等价得 1，否则得 0。结果的 `reason` 包含对两条查询的解释。评分无需执行 SQL。
+
+### metric.data.table_comparison
+
+用 `uv add "tallyjudge[table-comparison]"` 安装。将查询执行后的实际结果和参考结果分别作为 CSV 字符串传入 `response` 和 `reference`，首行为列名。
+
+默认 `mode="rows"`，两表按行位置对齐，统计匹配行。`mode="columns"` 统计在对齐行上没有差异的共同列。精度以实际表的行数或列数为分母，召回以参考表为分母。`metric` 可选 `precision`、`recall`、`f1`，默认 `f1`。若业务上行序无关，请在导出 CSV 前按相同规则排序。
+
+行评分沿用 Ragas 的共同列规则。两张表即使完全没有同名列，只要行数相同，行 F1 也可能为 1；要核对表结构，请同时检查列名。只有表头时，行评分为 0。无法解析为 CSV 时，结果记为 `undefined / invalid_csv`。
 
 ## 自定义裁判与量表
 

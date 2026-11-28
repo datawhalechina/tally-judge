@@ -144,6 +144,14 @@ BUILTINS = (
         dependencies={"llm": "language_model"},
     ),
     PluginSpec(
+        "metric.data.table_comparison",
+        "metric",
+        1,
+        "tallyjudge.plugins.metrics.data.table_comparison:TableComparisonMetric",
+        required_distributions=("datacompy", "pandas"),
+        install_extra="table-comparison",
+    ),
+    PluginSpec(
         "metric.rag.answer_accuracy",
         "metric",
         1,
@@ -255,6 +263,13 @@ BUILTINS = (
         "tallyjudge.plugins.metrics.retrieval.text_context_recall:TextContextRecallMetric",
         required_distributions=("rapidfuzz",),
         install_extra="text-distance",
+    ),
+    PluginSpec(
+        "metric.sql.semantic_equivalence",
+        "metric",
+        1,
+        "tallyjudge.plugins.metrics.sql.semantic_equivalence:SqlSemanticEquivalenceMetric",
+        dependencies={"llm": "language_model"},
     ),
     PluginSpec(
         "metric.text.exact_match",

@@ -37,6 +37,7 @@ synthesis-graph = [
     "scikit-network>=0.33,<0.34",
     "tiktoken>=0.8,<1",
 ]
+table-comparison = ["datacompy>=0.19.5,<1", "pandas>=2.2,<3"]
 text-distance = ["rapidfuzz>=3,<4"]
 tiktoken = ["tiktoken>=0.8,<1"]
 

@@ -252,6 +252,8 @@ async def make_mixed_set(graph: EvidenceGraph, judge: LanguageModel):
 | `metric.custom.categorical` | `response` | 按 `criteria` 从 `labels` 中选择标签，汇总每个标签的次数。 |
 | `metric.custom.rubric_without_reference` | 通常传 `response`，可带问题和上下文 | 使用默认无参考量表或自定义规则，保留等级分和反馈。 |
 | `metric.custom.rubric_with_reference` | 通常传 `response`、`reference` | 使用默认有参考量表或自定义规则，保留等级分和反馈。 |
+| `metric.sql.semantic_equivalence` | `response`（候选 SQL）、`reference`（标准 SQL），可带 `reference_contexts`（表结构说明列表） | 裁判模型分别解释两条查询，语义等价得 1，否则得 0。 |
+| `metric.data.table_comparison` | `response`（实际结果 CSV）、`reference`（参考结果 CSV） | 在本地按行位置对齐，默认计算行 F1，也可比较列或改算精度、召回。安装 `tallyjudge[table-comparison]` 启用。 |
 | `metric.workflow.tool_sequence` | `trace`、`expected_tools` | 按开始顺序比较实际成功的工具调用，保留失败及重试记录。 |
 | `metric.conversation.criteria` | `messages` | 裁判通读整段多轮对话，判断它是否满足 `criteria` 里写的标准，给出 1 或 0 和理由。 |
 | `metric.workflow.tool_recall` | `trace`、`expected_tools` | 期望的工具里，有多大比例至少成功调用过一次。明细列出没用到的工具。 |

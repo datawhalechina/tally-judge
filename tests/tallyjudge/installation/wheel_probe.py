@@ -326,6 +326,10 @@ def check_installation():
         "cache",
     }
     assert not any(name.startswith("tallyjudge.plugins.") for name in sys.modules)
+    assert (
+        registry.describe("metric.data.table_comparison").id
+        == "metric.data.table_comparison"
+    )
     metrics = [
         create_metric(key)
         for key in ("metric.text.exact_match", "metric.text.string_presence")
@@ -346,6 +350,8 @@ def check_installation():
     asyncio.run(check_synthesis())
     assert not {
         "ragas",
+        "datacompy",
+        "pandas",
         "numpy",
         "langchain",
         "langchain_core",
@@ -376,6 +382,8 @@ if __name__ == "__main__":
         check_distances(with_distance)
         assert not {
             "ragas",
+            "datacompy",
+            "pandas",
             "numpy",
             "langchain",
             "langchain-core",

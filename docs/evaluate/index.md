@@ -2,7 +2,7 @@
 title: 评测框架使用指南
 sidebar:
   label: 评测入门
-description: 安装 TallyJudge，按样本选择 RAG 或 Agent 指标，运行自己的应用并比较结果。
+description: 安装 TallyJudge，按样本选择 RAG、Agent 或 Text2SQL 指标，运行自己的应用并比较结果。
 ---
 
 TallyJudge 支持 Python 3.12 及以上版本。在已有的 uv 项目中安装：
@@ -11,7 +11,7 @@ TallyJudge 支持 Python 3.12 及以上版本。在已有的 uv 项目中安装�
 uv add tallyjudge
 ```
 
-手头已经有回答或运行日志，可以直接评分。想在同一批问题上测试自己的系统，可以先[接入应用](/evaluate/runs/applications)，让它逐题返回实际输出。
+第一次使用时，可先读[一次评测如何运行](/evaluate/evaluation-flow)，了解已有回答与重跑应用分别从哪里进入。准备好了题集，就可以[接入自己的应用](/evaluate/runs/applications)。
 
 ## RAG 评测
 
@@ -26,9 +26,9 @@ uv add tallyjudge
 
 如果已经有一次 Agent 的运行记录，可以直接计算工具调用指标。对于退款、建单等会改变业务状态的任务，还可以对照执行后的实际状态，检查操作是否生效。[用运行记录评测 Agent](/evaluate/agent) · [从日志核对工具参数](/evaluate/agent/traces)
 
-## Text2SQL 评测（规划中）
+## Text2SQL 评测
 
-这个方向关注模型能否把自然语言问题转成符合意图的 SQL。专用指标和示例仍在规划中。
+已有候选 SQL 和标准 SQL 时，可以用裁判模型判断两条查询是否等价。如果已经在同一份数据上执行了查询，可以将实际和参考结果导出为 CSV，在本地比较。两项指标的输入和计分方式见[SQL 与查询结果](/evaluate/reference/metrics#sql-与查询结果)。
 
 ## 配置、运行与结果
 

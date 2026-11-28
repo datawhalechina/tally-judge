@@ -17,10 +17,10 @@ SETTINGS = {
 }
 MEANING = {
     "user_input": "用户的问题或任务",
-    "response": "被测应用给出的回答",
-    "reference": "参考答案",
+    "response": "被测应用给出的回答、候选 SQL 或实际结果 CSV",
+    "reference": "参考答案、标准 SQL 或参考结果 CSV",
     "retrieved_contexts": "检索器实际返回的段落，按原顺序",
-    "reference_contexts": "标准证据段落",
+    "reference_contexts": "标准证据段落；评估 SQL 语义时是表结构说明列表",
     "retrieved_context_ids": "检索到的文档 ID，按原顺序",
     "reference_context_ids": "标准证据的文档 ID",
     "messages": "多轮对话：按顺序排列的消息，每条有 `role`（`system`、`user`、`assistant` 或 `tool`）和 `content`",

@@ -1,0 +1,61 @@
+---
+title: 一次评测如何运行
+description: 从已有回答或被测应用出发，看一条样本如何变成分数，以及怎样读取覆盖率和失败原因。
+---
+
+评测一道“签收几天内可以退货”的题，先看手里有没有系统的实际回答。如果已经记录了回答和召回块，就可以直接打分。如果只有问题和参考答案，就先运行被测应用，拿到它这一次真正给用户的回答。两个入口使用相同的指标。
+
+## 从哪里开始
+
+```mermaid
+flowchart TD
+    A["已有回答、检索结果或运行记录"] --> E["Evaluator 按指标取数、校验输入"]
+    B["题集：问题与参考数据"] --> C["@experiment 逐题调用被测应用"]
+    C -->|实际输出与题集中的对照字段| E
+    E --> L["本地指标：匹配文本、集合或状态"]
+    E --> M["模型指标：请求裁判或嵌入模型"]
+    L --> R["RunResult：逐题分数、状态与汇总"]
+    M --> R
+```
+
+- **已有输出时**，用 `Dataset.from_records` 建立数据集，再调用 `Evaluator(metrics).run(dataset)`。评测一份已有 Agent 日志时，可以先用导入器把一次运行转换成 `trace`。同一个数据集可以选择多个指标，每项只读取自己声明的字段。[Agent 轨迹接入](/evaluate/agent/traces) · [样本字段与列名映射](/evaluate/reference/fields)
+- **需要调用应用时**，用 `@experiment` 包装调用函数，让它向被测系统发送问题，返回 `response`、`retrieved_contexts` 或其他实际输出。例如，把函数命名为 `answer` 后，调用 `answer.run(dataset, metrics=metrics)` 就能评测这批输出。参考答案、期望工具等验收字段取自题集；写调用函数时，只把线上用户本来就能提供的字段传给应用。[接入自己的应用](/evaluate/runs/applications)
+
+例如，评估退货回答的忠实度时，被测模型负责回答“几天内可以退货”，裁判负责判断回答里的说法有多少能从条款中得到支持。复用昨天保存的回答，就可以更换裁判或增选指标，省去再次调用被测模型的成本。[裁判提示词与语言](/evaluate/reference/judge-prompts)
+
+自研 Agent 可以直接返回与指标约定相符的字段。把平台调用封装成可复用插件时，`Runner` 负责逐题调用应用，`Importer` 负责转换已有记录。比如，拿到 LangChain v2 事件后可用 `importer.langchain.trace` 转成轨迹，再和自研 Agent 的轨迹使用同一项工具指标。具体选择取决于系统实际记录了哪些信息。[插件与公共接口](/plugins)
+
+## 用三条记录读懂结果
+
+下面用本地文本指标评估客服系统输出的政策编号。第一条答对，第二条答错，第三条缺少系统回答。整个例子只需安装 TallyJudge。
+
+```python
+from tallyjudge import Dataset, Evaluator, create_metric
+
+cases = Dataset.from_records([
+    {"case_id": "correct", "response": "R7", "reference": "R7"},
+    {"case_id": "wrong",   "response": "R3", "reference": "R7"},
+    {"case_id": "missing", "reference": "R7"},
+])
+metric = create_metric("metric.text.exact_match")
+run = Evaluator([metric]).run(cases)
+key = metric.spec.id
+
+for row in run.rows:
+    score = row.metrics[key]
+    print(row.case_id, score.status, score.value)
+
+summary = run.summary[key]
+print(summary["valid_count"], summary["mean"], round(summary["coverage"], 3))
+```
+
+```text
+correct success 1.0
+wrong success 0.0
+missing error None
+2 0.5 0.667
+```
+
+第二条的 `success` 表示指标成功完成了评分，`0.0` 表示政策编号答错。第三条没有 `response`，可以从 `run.row_for("missing").metrics[key].error.field` 定位缺失字段。均值 `0.5` 来自两条取得分数的记录，覆盖率 `2/3` 则以全部三条为分母。比较两个系统时，同时查看两者成功评分的是哪些 `case_id`。
+
+用 `@experiment` 运行时，`row.task` 还会记录被测应用的执行状态和输出。排查低分可以先看应用实际返回了什么，再看 `row.metrics[key]` 的 `value`、`reason` 或 `details`。需要跨次比较时，用相同的 `case_id` 保留题目身份。[保存和比较评测结果](/evaluate/runs/results)
