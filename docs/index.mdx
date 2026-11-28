@@ -1,6 +1,6 @@
 ---
 title: TallyJudge 文档
-description: 用本地样本开始评测，检查 RAG 的召回与回答、Agent 的工具调用，或开发自己的评测插件。
+description: 运行 RAG、Agent 与 Text2SQL 测评，查找或开发插件。
 mode: custom
 ---
 
@@ -8,9 +8,9 @@ mode: custom
 <div class="tj-intro">
 <div>
 
-# 用 TallyJudge 评测 RAG 与 Agent
+# TallyJudge 文档
 
-从两道图书馆问答开始。运行一个本地应用，看看它答对了哪道题、找错了哪份文档。整个示例使用 Python 3.12 或更高版本，无需模型密钥。
+用 TallyJudge 检查 RAG 回答是否有依据、Agent 有没有调对工具，或两条 SQL 是否等价。第一次使用，可以从两道图书馆问答开始，用 Python 3.12 或更高版本在本地跑完一次评测。
 
 <div class="tj-start">
 
@@ -24,6 +24,13 @@ mode: custom
 ![TallyJudge](/icon.png)
 
 </div>
+
+## 文档导航
+
+<CardGroup cols={2}>
+  <Card title="测评" href="/evaluate" icon="list-checks" arrow>准备样本，为 RAG、Agent 和 Text2SQL 选择指标，运行并比较结果。</Card>
+  <Card title="插件" href="/plugins" icon="plug" arrow>使用现成的指标和框架适配，或开发、注册自己的插件。</Card>
+</CardGroup>
 
 ## 按手头的数据开始
 
@@ -51,17 +58,5 @@ mode: custom
 | 按业务验收标准判分 | [编写评分函数或五级量表](/evaluate/runs/scoring-rules) |
 | 在命令行复跑同一批样本 | [把题集和指标写进 TOML 配置](/evaluate/runs/suites) |
 | 确认新版本改好了哪些题，又退步了哪些题 | [按样本 ID 比较两次结果](/evaluate/runs/results) |
-
-## 插件开发
-
-要让其他项目复用自己的评分公式或模型服务，可以从[插件开发指南](/plugins)查 SDK 契约，再按任务进入具体教程。
-
-<CardGroup cols={3}>
-  <Card title="编写指标" href="/plugins/metrics" icon="ruler" arrow>声明输入和分数范围，用样本验证一个评分公式。</Card>
-  <Card title="接入模型" href="/plugins/model-adapters" icon="plug" arrow>实现语言模型或嵌入适配器，记录用量并验证返回值。</Card>
-  <Card title="注册与测试" href="/plugins/registration-and-tests" icon="package" arrow>把插件安装到新环境，确认命令行能按 ID 找到它。</Card>
-</CardGroup>
-
-独立的 Streamlit 可视化前端仍在规划中。
 
 </div>

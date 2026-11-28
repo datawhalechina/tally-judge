@@ -82,28 +82,29 @@ class LangChainTrace:
             output = data.get("output")
             step.status = "error" if action == "error" else "success"
             if subject == "tool":
-                if isinstance(output, Mapping):
-                    message = (
-                        output
-                        if output.get("type") == "tool" and "tool_call_id" in output
-                        else None
-                    )
-                elif getattr(output, "type", None) == "tool":
-                    message = output.model_dump(
-                        include={"tool_call_id", "status", "content"}
-                    )
-                else:
-                    message = None
-                if message is not None:
-                    call = message["tool_call_id"]
-                    if step.call_id and call != step.call_id:
-                        raise ValueError("Tool result belongs to a different call")
-                    step.call_id = call
-                    if message.get("status") == "error":
-                        step.status = "error"
-                    output = message["content"]
-                if self.include_content:
-                    step.result = output
+                self._record_tool_result(step, output)
         return WorkflowTrace(
             run_id=self.run_id or str(stream_root), steps=list(steps.values())
         )
+
+    def _record_tool_result(self, step: WorkflowStep, output: Any) -> None:
+        if isinstance(output, Mapping):
+            message = (
+                output
+                if output.get("type") == "tool" and "tool_call_id" in output
+                else None
+            )
+        elif getattr(output, "type", None) == "tool":
+            message = output.model_dump(include={"tool_call_id", "status", "content"})
+        else:
+            message = None
+        if message is not None:
+            call = message["tool_call_id"]
+            if step.call_id and call != step.call_id:
+                raise ValueError("Tool result belongs to a different call")
+            step.call_id = call
+            if message.get("status") == "error":
+                step.status = "error"
+            output = message["content"]
+        if self.include_content:
+            step.result = output

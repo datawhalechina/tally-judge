@@ -6,8 +6,9 @@ const inter = {
 };
 
 const products = [
-  { label: "评测框架", path: "/evaluate" },
-  { label: "插件开发", path: "/plugins" },
+  { label: "测评", path: "/evaluate" },
+  { label: "插件", path: "/plugins" },
+  // { label: "可视化", path: "/visualization" },
 ];
 
 export default defineConfig({
@@ -28,7 +29,7 @@ export default defineConfig({
       {
         kind: "product",
         label: "文档区",
-        items: [{ label: "文档首页", path: "/" }, ...products],
+        items: [{ label: "首页", path: "/" }, ...products],
       },
     ],
   },

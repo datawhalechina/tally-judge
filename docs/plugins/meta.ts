@@ -1,6 +1,6 @@
 import { defineMeta } from "blume";
 
 export default defineMeta({
-  title: "插件开发",
-  pages: ["metrics", "model-adapters", "registration-and-tests"],
+  title: "插件",
+  pages: ["usage", "development"],
 });

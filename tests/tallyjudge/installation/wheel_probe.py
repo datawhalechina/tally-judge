@@ -15,6 +15,7 @@ from tallyjudge import (
     Evaluator,
     ExecutionConfig,
     create_embedding_model,
+    create_importer,
     create_language_model,
     create_metric,
     create_synthesizer,
@@ -326,6 +327,9 @@ def check_installation():
         "cache",
     }
     assert not any(name.startswith("tallyjudge.plugins.") for name in sys.modules)
+    for plugin_id in ("importer.deepagents.trace", "importer.dify.trace"):
+        assert create_importer(plugin_id).plugin_id == plugin_id
+    assert registry.spec("runner.dify.agent").install_extra == "dify"
     assert (
         registry.describe("metric.data.table_comparison").id
         == "metric.data.table_comparison"
@@ -355,6 +359,7 @@ def check_installation():
         "numpy",
         "langchain",
         "langchain_core",
+        "deepagents",
         "openai",
         "instructor",
         "datasets",
@@ -387,6 +392,8 @@ if __name__ == "__main__":
             "numpy",
             "langchain",
             "langchain-core",
+            "deepagents",
+            "httpx",
             "openai",
             "instructor",
             "datasets",

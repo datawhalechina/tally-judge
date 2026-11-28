@@ -47,6 +47,28 @@ print(scores[arguments.spec.id].details)    # {'unmatched': ['create_refund']}
 | 已有记录 | 导入入口 | 评分时可用的信息 |
 | --- | --- | --- |
 | LangChain v2 事件 | `create_importer("importer.langchain.trace", include_content=True).convert(events)` | 要核对工具参数和返回内容时开启 `include_content`。 |
+| Deep Agents 的 LangChain v2 事件 | `create_importer("importer.deepagents.trace").convert(events)` | 保留已记录的父子调用。要比较子 Agent 内部动作，事件源必须包含这些子调用。 |
+| Dify Agent 单轮流式事件 | `create_importer("importer.dify.trace").convert(events)` | 传入按顺序解码为字典的事件。默认省略参数和返回原文，设置 `include_content=True` 可保留相关内容。 |
 | 使用 OpenInference 属性的 OTLP JSON | `create_importer("importer.otlp.openinference").convert(export)` | 从一次导出的轨迹中读取层级、工具和模型步骤，以及已记录的时间和 token 数。 |
 
-两种入口都返回 `WorkflowTrace`，可以接入上面同一段评分代码。若要判定退款是否真的入账，另需运行结束后的业务状态，见[评估最终状态](/evaluate/agent)。聊天消息、轨迹和验收字段的区别见[样本字段约定](/evaluate/reference/fields)。
+这些入口都返回 `WorkflowTrace`，用 `trace.model_dump(mode="json")` 即可接入上面的评分代码。
+
+对于 Deep Agents，可以在自己的应用中收集一次调用的 v2 事件并直接评分。若日志里有子 Agent 名称和委派 ID，`step.agent_id` 标明执行者，`step.attributes["deepagents.delegation_call_id"]` 对应父 Agent 的 `task` 工具调用的 `call_id`。
+
+```python
+events = [event async for event in agent.astream_events(inputs, version="v2")]
+trace = create_importer("importer.deepagents.trace", include_content=True).convert(events)
+```
+
+Dify 离线导入读取同一轮对话的事件字典。如果已经把每个流式响应的 `data` 解码成一行 JSON，可以直接从文件导入。
+
+```python
+import json
+
+from tallyjudge import create_importer
+
+with open("dify-turn.jsonl", encoding="utf-8") as stream:
+    trace = create_importer("importer.dify.trace").convert(map(json.loads, stream))
+```
+
+Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，工具状态会保留为 `incomplete`；要求完整轨迹的指标在该题返回 `undefined`。若要判定退款是否真的入账，可以单独对照业务系统记录的[最终状态](/evaluate/agent)。[样本字段约定](/evaluate/reference/fields)

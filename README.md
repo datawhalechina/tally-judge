@@ -491,6 +491,8 @@ print(paired.metrics[metric.spec.id].wins)  # 1
 | --- | --- |
 | LangChain、LlamaIndex 文档 | `create_importer("importer.langchain.documents").convert(docs)` 和 `importer.llamaindex.documents` 保留来源，结果可接 `split_documents`。 |
 | 工作流 | `create_importer("importer.langchain.trace").convert(events)` 接收 v2 事件，返回工作流轨迹。创建时传 `include_content=True` 会保留工具参数、结果原文。 |
+| Deep Agents | `importer.deepagents.trace` 导入一次运行的 LangChain v2 事件，保留工具调用和可见的子 Agent 委派关系。 |
+| Dify Agent | `runner.dify.agent` 调用已发布的 Agent 应用，返回实际回答和会话 ID。安装 `tallyjudge[dify]` 启用；已有流式事件可以直接用 `importer.dify.trace` 离线转换。[运行 Dify Agent](docs/evaluate/agent/index.md) · [导入框架轨迹](docs/evaluate/agent/traces.md) |
 | OpenTelemetry 导出 | `create_importer("importer.otlp.openinference").convert(export)` 接收一条轨迹的 OTLP JSON 导出，按 OpenInference 约定识别工具、模型和 agent，并带上起止时间和 token 数。 |
 | 自己记录的轨迹 | `create_importer("importer.jsonl.trace").convert(path)` 读取每行一个步骤的 JSONL 文件。 |
 | Inspect AI 日志 | `create_importer("importer.inspect.log").convert(path)` 读取 JSON 格式的评测日志，每个样本返回一行记录：`user_input`、`reference`、`response`、`final_state`（样本的 store）、`trace` 和 Inspect 自己的评分 `inspect_scores`，可直接交给 `Dataset.from_records`。只读 JSON：`.eval` 日志先用 `inspect log dump` 导出，或运行时加 `--log-format json`。 |

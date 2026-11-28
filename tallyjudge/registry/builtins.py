@@ -60,6 +60,20 @@ BUILTINS = (
         produces="trace",
     ),
     PluginSpec(
+        "importer.deepagents.trace",
+        "importer",
+        1,
+        "tallyjudge.plugins.agents.deepagents:DeepAgentsTraceImporter",
+        produces="trace",
+    ),
+    PluginSpec(
+        "importer.dify.trace",
+        "importer",
+        1,
+        "tallyjudge.plugins.agents.dify_trace:DifyTraceImporter",
+        produces="trace",
+    ),
+    PluginSpec(
         "importer.inspect.log",
         "importer",
         1,
@@ -382,6 +396,14 @@ BUILTINS = (
         "runner",
         1,
         "tallyjudge.plugins.runners.command:CommandRunner",
+    ),
+    PluginSpec(
+        "runner.dify.agent",
+        "runner",
+        1,
+        "tallyjudge.plugins.agents.dify:DifyAgentRunner",
+        required_distributions=("httpx",),
+        install_extra="dify",
     ),
     PluginSpec(
         "runner.http.json", "runner", 1, "tallyjudge.plugins.runners.http:HttpRunner"
