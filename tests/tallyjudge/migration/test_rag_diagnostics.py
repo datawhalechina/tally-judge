@@ -304,7 +304,13 @@ NOISE_REPLIES = [
 )
 async def test_noise_sensitivity_counts_incorrect_statements_once(client, mode, value):
     result = await replay(
-        client, "noise_sensitivity", NOISE_INPUT, NOISE_REPLIES, NOISE_ORDER, mode=mode
+        client,
+        "noise_sensitivity",
+        NOISE_INPUT,
+        NOISE_REPLIES,
+        NOISE_ORDER,
+        mode=mode,
+        revision="1",
     )
     assert (result.status, result.value) == ("success", value)
 
@@ -334,7 +340,12 @@ async def test_noise_sensitivity_stops_at_first_unusable_response(
 ):
     row = dict(NOISE_INPUT, retrieved_contexts=passages)
     score = await replay(
-        client, "noise_sensitivity", row, replies, NOISE_ORDER[: len(replies)]
+        client,
+        "noise_sensitivity",
+        row,
+        replies,
+        NOISE_ORDER[: len(replies)],
+        revision="1",
     )
     assert (score.error.category, score.error.code) == (category, code)
     assert score.status == ("undefined" if category == "undefined_score" else "error")

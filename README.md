@@ -496,7 +496,7 @@ print(paired.metrics[metric.spec.id].wins)  # 1
 | OpenTelemetry 导出 | `create_importer("importer.otlp.openinference").convert(export)` 接收一条轨迹的 OTLP JSON 导出，按 OpenInference 约定识别工具、模型和 agent，并带上起止时间和 token 数。 |
 | 自己记录的轨迹 | `create_importer("importer.jsonl.trace").convert(path)` 读取每行一个步骤的 JSONL 文件。 |
 | Inspect AI 日志 | `create_importer("importer.inspect.log").convert(path)` 读取 JSON 格式的评测日志，每个样本返回一行记录：`user_input`、`reference`、`response`、`final_state`（样本的 store）、`trace` 和 Inspect 自己的评分 `inspect_scores`，可直接交给 `Dataset.from_records`。只读 JSON：`.eval` 日志先用 `inspect log dump` 导出，或运行时加 `--log-format json`。 |
-| ATIF 轨迹（Harbor 等） | `create_importer("importer.atif.trajectory").convert(path)` 读取一份 Agent Trajectory Interchange Format 轨迹，返回工作流轨迹；轨迹里没有 `trajectory_id` 和 `session_id` 时创建时传 `run_id`。标记为上一段轨迹带入的步骤不计入。ATIF 没有记录工具调用是否失败，导入后工具步骤一律为成功；内嵌的子 agent 轨迹不展开。 |
+| ATIF 轨迹（Harbor 等） | `create_importer("importer.atif.trajectory").convert(path)` 读取一份 Agent Trajectory Interchange Format 轨迹，返回工作流轨迹。轨迹里没有 `trajectory_id` 和 `session_id` 时创建时传 `run_id`。只统计本段步骤，内嵌子 agent 轨迹不展开。工具调用有匹配的观测回执时记为 `success`，缺少回执时记为 `incomplete`。ATIF 的回执只表明调用已返回，业务成败需另行核对。 |
 | 精确切片长度 | 把 `tiktoken_counter(encoding)` 或 `huggingface_counter(tokenizer_file)` 作为 `split_documents(..., measure=...)` 的长度函数。相应安装组为 `tiktoken`、`hf-tokenizers`。 |
 | Git 与外部追踪 | `plugins.versioning.git.git_revision(repo, revision)` 返回可写入实验元数据的 commit。运行 `uv add "tallyjudge[mlflow]"` 后，可把 `create_event_sink("event.mlflow.tracking", tracking_uri=uri, experiment_id=exp_id)` 传给 `Evaluator`。 |
 

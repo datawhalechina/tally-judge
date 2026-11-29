@@ -62,7 +62,7 @@ class AtifTrajectory:
                         call_id=key,
                         name=call["function_name"],
                         kind="tool",
-                        status="success",
+                        status="success" if key in results else "incomplete",
                         agent_id=agent["name"],
                         arguments=call["arguments"] if self.include_content else None,
                         result=results.get(key) if self.include_content else None,

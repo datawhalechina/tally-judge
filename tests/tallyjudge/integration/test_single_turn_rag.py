@@ -225,12 +225,12 @@ async def test_fifteen_metrics_on_one_dataset_export_scores_failures_and_usage(
     )
     recall = "metric.rag.context_recall"
     diagnostics = {
-        "context_entity_recall": (1 / (2 + 1e-8), 2),
-        "factual_correctness": (1.0, 4),
-        "noise_sensitivity": (0.5, 9),
-        "answer_accuracy": (0.75, 2),
-        "context_relevance": (1.0, 2),
-        "response_groundedness": (1.0, 2),
+        "context_entity_recall": (1 / (2 + 1e-8), 2, "1"),
+        "factual_correctness": (1.0, 4, "1"),
+        "noise_sensitivity": (0.5, 9, "2"),
+        "answer_accuracy": (0.75, 2, "3"),
+        "context_relevance": (1.0, 2, "3"),
+        "response_groundedness": (1.0, 2, "3"),
     }
     metrics = [
         create_metric("metric.rag.faithfulness", llm=judge),
@@ -269,7 +269,7 @@ async def test_fifteen_metrics_on_one_dataset_export_scores_failures_and_usage(
         (AC, 1.0),
     ):
         assert first[key].value == pytest.approx(value)
-    for name, (value, requests) in diagnostics.items():
+    for name, (value, requests, revision) in diagnostics.items():
         key = "metric.rag." + name
         assert first[key].value == pytest.approx(value, abs=1e-12, rel=0)
         assert first[key].usage.generation.requests == requests
@@ -279,11 +279,7 @@ async def test_fifteen_metrics_on_one_dataset_export_scores_failures_and_usage(
         }
         assert saved.summary[key]["coverage"] == pytest.approx(2 / 3)
         assert saved.metrics[key]["config_snapshot"]["prompt_revision"] == "1"
-        assert saved.metrics[key]["revision"] == (
-            "3"
-            if name in {"answer_accuracy", "context_relevance", "response_groundedness"}
-            else "1"
-        )
+        assert saved.metrics[key]["revision"] == revision
     assert saved.usage.generation.requests == len(judge.calls)
     assert saved.usage.embedding.requests > 0
     miss = saved.row_for("miss").metrics

@@ -1,9 +1,9 @@
-import inspect
 from collections.abc import Callable
 from typing import Any
 
 from tallyjudge.sdk.metrics import MetricBase, MetricSpec
 from tallyjudge.sdk.results import MetricResult
+from tallyjudge.sdk.sync import invoke
 
 
 class FunctionMetric(MetricBase):
@@ -12,9 +12,7 @@ class FunctionMetric(MetricBase):
         self._function = function
 
     async def ascore(self, **inputs: Any) -> MetricResult:
-        value = self._function(**inputs)
-        if inspect.isawaitable(value):
-            value = await value
+        value = await invoke(self._function, **inputs)
         return value if isinstance(value, MetricResult) else MetricResult(value)
 
     def config_snapshot(self) -> dict[str, Any]:

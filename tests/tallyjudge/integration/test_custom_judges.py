@@ -16,6 +16,7 @@ from tallyjudge import (
     create_language_model,
     create_metric,
     create_storage_backend,
+    experiment,
 )
 from tallyjudge.registry import registry
 from tallyjudge.sdk.errors import PluginError
@@ -273,6 +274,28 @@ async def test_fixed_rubrics_preserve_custom_order_and_optional_reference(
     reply_grade(client, 6, "outside the declared scoring range")
     bad = await Evaluator([reference_metric]).arun(data)
     assert bad.rows[0].metrics[WITH_REF].status == "invalid_output"
+
+
+@pytest.mark.parametrize("column", ["rubrics", "grading_rules"])
+def test_instance_rubric_uses_dataset_rules_in_experiments(client, judge, column):
+    metric = create_metric(INSTANCE, llm=judge)
+    binding = MetricBinding(metric, input_map={"rubrics": column})
+    task = experiment(
+        lambda _: {"response": "candidate", column: rubric("self-graded")}
+    )
+    reply_grade(client, 3, "graded")
+    run = task.run(
+        Dataset.from_records([{column: rubric("dataset rule")}]), metrics=[binding]
+    )
+    assert run.rows[0].metrics[binding.key].value == 3
+    message = client.calls[0][1]["messages"][0]["content"]
+    assert "dataset rule" in message and "self-graded" not in message
+    missing = task.run(
+        Dataset.from_records([{"user_input": "question"}]), metrics=[binding]
+    )
+    error = missing.rows[0].metrics[binding.key].error
+    assert (error.category, error.field) == ("validation_error", "rubrics")
+    assert len(client.calls) == 1
 
 
 @pytest.mark.asyncio

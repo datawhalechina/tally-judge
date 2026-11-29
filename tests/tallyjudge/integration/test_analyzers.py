@@ -32,6 +32,15 @@ def test_summary_by_field_reports_each_group_with_the_builtin_summary():
     assert groups["hours"][EXACT]["total"] == 2
 
 
+@pytest.mark.parametrize(("left", "right"), [(1, "1"), ("null", None)])
+def test_summary_by_field_rejects_ambiguous_group_labels(left, right):
+    rows = [dict(ROWS[0], topic=left), dict(ROWS[1], topic=right)]
+    run = Evaluator([create_metric(EXACT)]).run(Dataset.from_records(rows))
+    analyzer = create_analyzer("analyzer.summary.by_field", field="topic")
+    with pytest.raises(ValueError, match="Ambiguous group label .* field 'topic'"):
+        analyzer.analyze([run])
+
+
 def test_summary_by_field_needs_the_saved_inputs(tmp_path):
     store = create_storage_backend("storage.local.jsonl", root=tmp_path)
     run = Evaluator([create_metric(EXACT)], backend=store, include_inputs=False).run(

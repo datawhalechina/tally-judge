@@ -94,6 +94,8 @@ def replay_metric(case, model):
         return create_metric("metric.text." + name, embeddings=model, **settings)
     if name == "answer_relevance":
         settings.update(embeddings=model, strictness=len(case["replies"]))
+    if name == "noise_sensitivity":
+        settings["revision"] = "1"
     if name == "answer_correctness" and settings["weights"][1]:
         settings["embeddings"] = model
     return create_metric("metric.rag." + name, llm=model, **settings)

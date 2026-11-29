@@ -1,9 +1,11 @@
 """NoiseSensitivity from Ragas ec00339 (Apache-2.0), renamed NoiseSensitivityMetric.
 
 Empty statement sets are undefined. Each input statement needs one binary
-verdict. Relevant support takes precedence over irrelevant support.
+verdict. Revision 1 matches verdicts by position, as in the archive. Revision 2
+matches the original statement text and its occurrence among duplicates.
 """
 
+from collections import defaultdict, deque
 from typing import Any, Literal
 
 from tallyjudge.plugins.metrics._judge import ModelJudge, binary_verdict
@@ -28,24 +30,36 @@ class NoiseSensitivityConfig(EmptyConfig):
     """Choose the source of support counted for incorrect answer statements."""
 
     mode: NoiseMode = "relevant"
+    revision: Literal["1", "2"] = "2"
 
 
 class NoiseSensitivityMetric(ModelJudge):
     plugin = Plugin("metric", dependencies={"llm": "language_model"})
 
     Config = NoiseSensitivityConfig
+    plugin_id = "metric.rag.noise_sensitivity"
 
-    spec = MetricSpec(
-        "metric.rag.noise_sensitivity",
-        "1",
-        required_text_inputs("user_input", "response", "reference", passages=True),
-        value_range=(0.0, 1.0),
-        direction="lower_is_better",
-    )
+    @classmethod
+    def spec_from_config(cls, *, revision: str = "2") -> MetricSpec:
+        return MetricSpec(
+            cls.plugin_id,
+            revision,
+            required_text_inputs("user_input", "response", "reference", passages=True),
+            value_range=(0.0, 1.0),
+            direction="lower_is_better",
+        )
 
-    def __init__(self, llm: LanguageModel, *, mode: NoiseMode = "relevant"):
+    def __init__(
+        self,
+        llm: LanguageModel,
+        *,
+        mode: NoiseMode = "relevant",
+        revision: Literal["1", "2"] = "2",
+    ):
         super().__init__(llm)
-        self.mode = NoiseSensitivityConfig(mode=mode).mode
+        config = NoiseSensitivityConfig(mode=mode, revision=revision)
+        self.mode = config.mode
+        self.spec = self.spec_from_config(revision=config.revision)
 
     def config_snapshot(self) -> dict[str, Any]:
         return {**super().config_snapshot(), "mode": self.mode}
@@ -66,9 +80,22 @@ class NoiseSensitivityMetric(ModelJudge):
         verdicts = (await self._ask(prompt, schema)).statements
         if len(verdicts) != len(statements):
             raise ModelOutputError("verdict_count_mismatch")
-        return {
-            index for index, item in enumerate(verdicts) if binary_verdict(item.verdict)
-        }
+        if self.spec.revision == "1":
+            return {
+                i for i, item in enumerate(verdicts) if binary_verdict(item.verdict)
+            }
+
+        positions: dict[str, deque[int]] = defaultdict(deque)
+        for i, statement in enumerate(statements):
+            positions[statement].append(i)
+        supported = set()
+        for item in verdicts:
+            if not positions[item.statement]:
+                raise ModelOutputError("verdict_statement_mismatch")
+            i = positions[item.statement].popleft()
+            if binary_verdict(item.verdict):
+                supported.add(i)
+        return supported
 
     async def ascore(
         self,

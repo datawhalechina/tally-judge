@@ -1,6 +1,6 @@
 """Dataset fields reserved for questions and evaluation labels."""
 
-CONTROL_FIELDS = ("user_input", "reference")
+CONTROL_FIELDS = ("user_input", "reference", "rubrics")
 CONTROL_PREFIXES = ("reference_", "expected_", "forbidden_")
 
 

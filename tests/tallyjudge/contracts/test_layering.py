@@ -1,4 +1,5 @@
 import ast
+from importlib.util import resolve_name
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ ALLOWED = {
 RUN_DRIVERS = {"optimization"}
 PACKS = {"metrics", "synthesis", "optimization"}
 ADAPTERS = {
+    "agents",
     "models",
     "embeddings",
     "storage",
@@ -34,10 +36,12 @@ DOMAIN_FIELDS = (
 
 
 def _imported(path: Path) -> set[tuple[str, ...]]:
+    package = ".".join(("tallyjudge", *path.parent.relative_to(PACKAGE).parts))
     modules = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            names = [node.module]
+        if isinstance(node, ast.ImportFrom):
+            module = resolve_name("." * node.level + (node.module or ""), package)
+            names = [f"{module}.{alias.name}" for alias in node.names]
         elif isinstance(node, ast.Import):
             names = [alias.name for alias in node.names]
         else:

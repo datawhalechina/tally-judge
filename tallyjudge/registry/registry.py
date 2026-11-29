@@ -4,6 +4,7 @@ import logging
 import os
 from collections.abc import Callable, Iterable
 from importlib.metadata import PackageNotFoundError, distribution, entry_points
+from threading import RLock
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -130,13 +131,17 @@ class PluginRegistry:
         self._specs: dict[str, PluginSpec] = {}
         self._kinds: dict[str, KindSpec] = {}
         self._entry_point_group = entry_point_group
+        self._discovery_lock = RLock()
         for spec in specs:
             self.register(spec)
 
     def _discover(self) -> None:
-        group, self._entry_point_group = self._entry_point_group, None
-        if group is None:
-            return
+        with self._discovery_lock:
+            group, self._entry_point_group = self._entry_point_group, None
+            if group is not None:
+                self._load_manifests(group)
+
+    def _load_manifests(self, group: str) -> None:
         allowed = os.environ.get("TALLYJUDGE_PLUGINS")
         for entry in entry_points(group=group):
             if allowed is not None and entry.name not in allowed.split(","):

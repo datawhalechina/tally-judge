@@ -1,8 +1,10 @@
 import asyncio
+import hashlib
 import logging
 import sys
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Self
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,6 +22,18 @@ class ClientConfig(BaseModel):
     model: str = Field(min_length=1)
     endpoint_id: str | None = None
     request_timeout: float = Field(default=60.0, gt=0)
+
+    def with_endpoint(self, client: Any) -> Self:
+        """Identify the scoring deployment without exposing the client's URL."""
+        if self.endpoint_id is not None:
+            return self
+        url = getattr(client, "base_url", None)
+        if url:
+            digest = hashlib.sha256(str(url).encode()).hexdigest()
+            endpoint_id = f"url-sha256:{digest}"
+        else:
+            endpoint_id = f"instance:{uuid4()}"
+        return self.model_copy(update={"endpoint_id": endpoint_id})
 
 
 class ClientTransport:

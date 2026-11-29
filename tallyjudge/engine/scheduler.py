@@ -273,7 +273,10 @@ async def run_tasks(
         result.run_status, result.stop_reason = run.stopping or ("completed", None)
         events.emit("run_finished", status=result.run_status)
         try:
-            await events.flush(collector.cleanup_deadline)
+            deadline = collector.cleanup_deadline
+            if deadline is None:
+                deadline = loop.time() + config.cleanup_timeout
+            await events.flush(deadline)
         except asyncio.CancelledError as exc:
             if error is None:
                 error = exc

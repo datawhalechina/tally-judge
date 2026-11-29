@@ -154,6 +154,7 @@ def test_lower_score_counts_as_improvement():
     ("column", "gold", "answer"),
     [
         ("user_input", "loan?", "hours?"),
+        ("rubrics", {"1": "incorrect"}, {"1": "correct"}),
         ("reference_contexts", ["14 days"], ["30 days"]),
         ("reference_context_ids", ["A"], ["B"]),
         ("expected_tools", ["lookup"], ["refund"]),
@@ -164,7 +165,10 @@ def test_question_and_reference_columns_stay_fixed_in_custom_bindings(
     column, gold, answer
 ):
     @numeric_metric("metric.test.agreement", revision="1")
-    def agreement(label: str | list[str], prediction: str | list[str]) -> float:
+    def agreement(
+        label: str | list[str] | dict[str, str],
+        prediction: str | list[str] | dict[str, str],
+    ) -> float:
         return float(label == prediction)
 
     binding = MetricBinding(agreement(), input_map={"label": column})

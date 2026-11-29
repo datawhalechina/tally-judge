@@ -23,6 +23,13 @@ class _RunOptions(TypedDict, total=False):
 
 
 class ExperimentWrapper:
+    """Run a row function on a copy of each sample, then score its JSON output.
+
+    Returning None skips that row's metrics. Output fields take precedence
+    over sample fields except for dataset-owned inputs such as the question,
+    reference answer and grading rubric.
+    """
+
     def __init__(
         self, function: RowFunction, metadata: dict[str, Any] | None = None
     ) -> None:
@@ -39,6 +46,12 @@ class ExperimentWrapper:
         collector: RunCollector | None = None,
         **options: Unpack[_RunOptions],
     ) -> RunResult:
+        """Run in the caller's event loop and collect row outputs and scores.
+
+        External cancellation propagates after bounded cleanup. Pass a collector
+        to inspect the partial result. A synchronous row function runs in a
+        worker thread and may outlive cancellation if it is blocked on I/O.
+        """
         return await Evaluator(metrics, **options)._arun(
             dataset, collector, self.function, json.loads(self._metadata)
         )
@@ -51,6 +64,7 @@ class ExperimentWrapper:
         collector: RunCollector | None = None,
         **options: Unpack[_RunOptions],
     ) -> RunResult:
+        """Run the experiment synchronously. Inside an event loop, await arun()."""
         evaluator = Evaluator(metrics, **options)
         return run_sync(
             lambda: evaluator._arun(
@@ -64,9 +78,7 @@ class ExperimentWrapper:
 @overload
 def experiment(
     function: RowFunction, *, metadata: dict[str, Any] | None = None
-) -> ExperimentWrapper:
-    """Decorate a row function and persist its JSON prompt/model metadata in each run."""
-    ...
+) -> ExperimentWrapper: ...
 
 
 @overload
@@ -78,6 +90,7 @@ def experiment(
 def experiment(
     function: RowFunction | None = None, *, metadata: dict[str, Any] | None = None
 ) -> ExperimentWrapper | Callable[[RowFunction], ExperimentWrapper]:
+    """Wrap a row function and record optional JSON metadata with each run."""
     if function is None:
         return lambda target: ExperimentWrapper(target, metadata)
     return ExperimentWrapper(function, metadata)

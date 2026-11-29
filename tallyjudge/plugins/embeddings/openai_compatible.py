@@ -48,7 +48,7 @@ class OpenAICompatibleEmbeddingModel:
     usage_tracking: Literal["per_request"] = "per_request"
 
     def __init__(self, *, client: Any, **settings: Any):
-        self.config = EmbeddingConfig(**settings)
+        self.config = EmbeddingConfig(**settings).with_endpoint(client)
         self._transport = ClientTransport(client, self.config, "embedding")
 
     def config_snapshot(self) -> dict[str, Any]:

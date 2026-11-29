@@ -20,18 +20,22 @@ class Turn(BaseModel):
     content: str = Field(..., description="The text of the message")
 
 
-_TURNS = TypeAdapter(Annotated[list[Turn], Field(min_length=1)])
+class _ValidatedMessages(list[dict[str, str]]):
+    """Normalized JSON records shared by the score cache and the judge prompt."""
+
+    def __init__(self, turns: list[Turn]):
+        super().__init__(turn.model_dump() for turn in turns)
 
 
-def _turns(value: list) -> list[dict[str, str]]:
-    return [turn.model_dump() for turn in _TURNS.validate_python(value)]
+Turns = Annotated[list[Turn], Field(min_length=1)]
+_TURNS = TypeAdapter(Turns)
 
 
 class ConversationInput(BaseModel):
     """A criterion and the conversation to check against it."""
 
     criterion: str = Field(..., description="What the conversation must satisfy")
-    conversation: list[Turn] = Field(..., description="The messages in order")
+    conversation: list[dict[str, str]] = Field(..., description="The messages in order")
 
 
 class ConversationOutput(BaseModel):
@@ -54,8 +58,8 @@ class ConversationPrompt(StructuredPrompt[ConversationInput, ConversationOutput]
             ConversationInput(
                 criterion="The assistant confirms the order number before changing the order.",
                 conversation=[
-                    Turn(role="user", content="Please change my delivery address."),
-                    Turn(role="assistant", content="Done. Your address is updated."),
+                    {"role": "user", "content": "Please change my delivery address."},
+                    {"role": "assistant", "content": "Done. Your address is updated."},
                 ],
             ),
             ConversationOutput(
@@ -77,7 +81,7 @@ class ConversationCriteriaMetric(ModelJudge):
     spec = MetricSpec(
         "metric.conversation.criteria",
         "1",
-        {"messages": Annotated[list, AfterValidator(_turns)]},
+        {"messages": Annotated[Turns, AfterValidator(_ValidatedMessages)]},
         value_range=(0.0, 1.0),
         levels=(0, 1),
     )
@@ -91,10 +95,12 @@ class ConversationCriteriaMetric(ModelJudge):
         return {**super().config_snapshot(), "criteria": self.criteria}
 
     async def ascore(self, messages: list[dict[str, str]]) -> MetricResult:
+        if not isinstance(messages, _ValidatedMessages):
+            messages = _ValidatedMessages(_TURNS.validate_python(messages))
         prompt = ConversationPrompt().render(
-            ConversationInput(
+            ConversationInput.model_construct(
                 criterion=self.criteria,
-                conversation=_TURNS.validate_python(messages),
+                conversation=messages,
             )
         )
         judged = await self._ask(prompt, ConversationOutput)

@@ -1,8 +1,10 @@
 import importlib
 import logging
 import sys
+from concurrent.futures import ThreadPoolExecutor, wait
 from importlib.metadata import EntryPoint
 from pathlib import Path
+from threading import Event
 from typing import Protocol, runtime_checkable
 
 import pytest
@@ -143,3 +145,32 @@ def test_a_generated_manifest_carries_the_kinds_a_package_declares(
     assert "simulator" in registry.kinds()
     assert "simulators.echo" not in sys.modules
     assert registry.create("simulator.simulators.echo").reply("hi") == "hi"
+
+
+def test_concurrent_first_lookup_waits_for_manifest_discovery(monkeypatch):
+    loading, looking_up, release = (Event() for _ in range(3))
+    registry = _installed(monkeypatch, "tallyjudge_length_ratio.manifest:PLUGINS")
+    load = EntryPoint.load
+
+    def paused(entry):
+        loading.set()
+        assert release.wait(2)
+        return load(entry)
+
+    def lookup():
+        looking_up.set()
+        return registry.create(PLUGIN_ID)
+
+    monkeypatch.setattr(EntryPoint, "load", paused)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        listing = pool.submit(registry.list)
+        try:
+            assert loading.wait(1)
+            lookup_result = pool.submit(lookup)
+            assert looking_up.wait(1)
+            done, _ = wait([lookup_result], timeout=0.1)
+            assert not done
+        finally:
+            release.set()
+        assert lookup_result.result().spec.id == PLUGIN_ID
+        assert PLUGIN_ID in {spec.id for spec in listing.result()}

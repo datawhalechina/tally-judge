@@ -31,8 +31,9 @@ class CorpusModel:
     plugin_id = "model.fixture.knowledge"
     usage_tracking = "per_request"
 
-    def __init__(self):
+    def __init__(self, headlines=("First", "Second")):
         self.calls = []
+        self.headlines = list(headlines)
 
     def config_snapshot(self):
         return {}
@@ -55,7 +56,7 @@ class CorpusModel:
                     "score": 2 if data["node_content"].startswith("Discount.") else 3
                 }
             elif name == "Headlines":
-                row = {"headlines": ["First", "Second"]}
+                row = {"headlines": self.headlines}
             elif name == "ThemesAndConcepts":
                 row = {"output": ["Design" if "Ada" in data["text"] else "City"]}
             elif name == "NEROutput":
@@ -272,10 +273,17 @@ async def test_corpus_length_bins_and_summary_cosine_cutoffs():
 
 
 @pytest.mark.asyncio
-async def test_heading_split_keeps_children_direction_and_filter_uses_parent_summary():
+@pytest.mark.parametrize(
+    "headlines",
+    [["First", "Second"], ["Second", "First"], ["Second", "Second", "First"]],
+    ids=["archived-order", "reversed", "duplicates"],
+)
+async def test_heading_split_keeps_children_direction_and_filter_uses_parent_summary(
+    headlines,
+):
     pytest.importorskip("rapidfuzz")
     text = "First Ada. " + "alpha " * 500 + "Second Rome. " + "beta " * 500
-    model = CorpusModel()
+    model = CorpusModel(headlines=headlines)
     graph = await build_document_graph(
         [SourceDocument("book", text, page=8)],
         llm=model,

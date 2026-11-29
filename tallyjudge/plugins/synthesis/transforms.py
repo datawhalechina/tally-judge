@@ -2,6 +2,7 @@
 
 Keep caller-owned source IDs and the original transform order. The raw-document
 pipeline selects one length branch for the corpus. Prechunked inputs skip splitting.
+Headline boundaries follow source order even when the extractor reorders its reply.
 """
 
 import asyncio
@@ -77,11 +78,8 @@ class _Extractors:
 def _headline_chunks(
     text: str, headings: Sequence[str], count: Callable[[str], int]
 ) -> list[str]:
-    positions = [
-        0,
-        *(pos for title in headings if (pos := text.find(title)) != -1),
-        len(text),
-    ]
+    boundaries = {pos for title in headings if (pos := text.find(title)) != -1}
+    positions = sorted(boundaries | {0, len(text)})
     chunks = []
     pending = ""
     for start, end in zip(positions, positions[1:]):

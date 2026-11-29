@@ -1,5 +1,7 @@
 import asyncio
 import json
+import threading
+from contextvars import ContextVar
 
 import pytest
 
@@ -271,3 +273,68 @@ async def test_cancellation_seals_experiment_and_preserves_original_exception():
         release.set()
         await asyncio.sleep(0)
     assert collector.snapshot().rows[0].task.output is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["experiment", "metric"])
+@pytest.mark.parametrize("concurrency", [1, 2])
+async def test_blocking_function_isolates_deadlines_and_holds_its_slot(
+    mode, concurrency
+):
+    release = threading.Event()
+    called = []
+
+    def work(response):
+        called.append(response)
+        if response == "slow":
+            release.wait(1)
+        return 1.0
+
+    @experiment
+    def generate(row):
+        return {"value": work(row["response"])}
+
+    @numeric_metric("metric.test.blocking", revision="1")
+    def score(response: str) -> float:
+        return work(response)
+
+    dataset = Dataset.from_records([{"response": "slow"}, {"response": "fast"}])
+    config = ExecutionConfig(
+        max_concurrency=concurrency, timeout=0.12, cleanup_timeout=0.05
+    )
+    try:
+        if mode == "experiment":
+            result = await generate.arun(dataset, config=config)
+            steps = [row.task for row in result.rows]
+        else:
+            result = await Evaluator([score()], config=config).arun(dataset)
+            steps = [row.metrics["metric.test.blocking"] for row in result.rows]
+        assert [step.status for step in steps] == [
+            "timeout",
+            "success" if concurrency == 2 else "not_started",
+        ]
+        assert set(called) == ({"slow", "fast"} if concurrency == 2 else {"slow"})
+        assert result.stop_reason == "cleanup_timeout"
+        assert len(result.cleanup_warnings) == 1
+    finally:
+        release.set()
+
+
+@pytest.mark.asyncio
+async def test_sync_experiment_factory_returns_awaitable_on_callers_loop():
+    loop = asyncio.get_running_loop()
+    label = ContextVar("label")
+    label.set("example")
+    loop_thread = threading.get_ident()
+
+    async def reply(value):
+        assert asyncio.get_running_loop() is loop
+        return {"response": value}
+
+    @experiment
+    def generate(row):
+        assert threading.get_ident() != loop_thread
+        return reply(label.get())
+
+    result = await generate.arun(Dataset.from_records([{}]))
+    assert result.rows[0].task.output == {"response": "example"}

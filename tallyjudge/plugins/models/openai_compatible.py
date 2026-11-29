@@ -35,7 +35,7 @@ class OpenAICompatibleLanguageModel(LanguageModelBase):
     plugin_id = "model.openai_compatible.chat_completions"
 
     def __init__(self, *, client: Any, **settings: Any):
-        self.config = ChatConfig(**settings)
+        self.config = ChatConfig(**settings).with_endpoint(client)
         self._transport = ClientTransport(client, self.config, "generation")
 
     @property

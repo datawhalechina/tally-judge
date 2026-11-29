@@ -94,6 +94,30 @@ def test_an_atif_trajectory_becomes_a_trace_of_this_run_only():
     assert run.rows[0].metrics[metric.spec.id].value == 1.0
 
 
+@pytest.mark.parametrize("include_content", [True, False])
+def test_atif_tool_without_matching_observation_is_incomplete(include_content):
+    document = json.loads(ATIF.read_text(encoding="utf-8"))
+    turn = next(turn for turn in document["steps"] if turn.get("observation"))
+    turn["observation"]["results"] = [{"source_call_id": "unrelated", "content": "ok"}]
+    trace = create_importer(
+        "importer.atif.trajectory", include_content=include_content
+    ).convert(document)
+    tools = [step for step in trace.steps if step.kind == "tool"]
+    assert [(s.name, s.status) for s in tools] == [
+        ("write_file", "incomplete"),
+        ("read_file", "success"),
+    ]
+    metric = create_metric("metric.workflow.tool_sequence")
+    row = {"trace": trace.model_dump(), "expected_tools": ["write_file", "read_file"]}
+    score = (
+        Evaluator([metric])
+        .run(Dataset.from_records([row]))
+        .rows[0]
+        .metrics[metric.spec.id]
+    )
+    assert (score.status, score.error.code) == ("undefined", "incomplete_trace")
+
+
 def test_an_atif_trajectory_is_imported_without_content_by_default():
     document = json.loads(ATIF.read_text(encoding="utf-8"))
     trace = create_importer("importer.atif.trajectory", run_id="trial-7").convert(

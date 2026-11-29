@@ -65,6 +65,32 @@ DETERMINISTIC = {
 }
 
 
+@pytest.mark.parametrize(
+    "actual, expected, value",
+    [
+        (True, 1, 0.0),
+        ([{"flag": 0}], [{"flag": False}], 0.0),
+        ({"n": 1.0, "flag": True}, {"flag": True, "n": 1}, 1.0),
+        ([1, 2], [2, 1], 0.0),
+    ],
+)
+def test_workflow_json_comparison(actual, expected, value):
+    metrics = [
+        create_metric("metric.workflow.tool_arguments"),
+        create_metric("metric.workflow.final_state"),
+    ]
+    arguments = {"value": actual}
+    wanted = {"value": expected}
+    row = {
+        "trace": {"run_id": "r", "steps": [step("1", "apply", arguments=arguments)]},
+        "expected_calls": [{"name": "apply", "arguments": wanted}],
+        "final_state": arguments,
+        "expected_state": wanted,
+    }
+    scores = Evaluator(metrics).run(Dataset.from_records([row])).rows[0].metrics
+    assert [scores[m.spec.id].value for m in metrics] == [value, value]
+
+
 def test_trace_metrics_score_a_recorded_run_and_say_why():
     metrics = [create_metric(key) for key in DETERMINISTIC]
     scores = Evaluator(metrics).run(Dataset.from_records([ROW])).rows[0].metrics
@@ -196,6 +222,46 @@ def test_openinference_export_becomes_a_parent_first_trace():
     assert tool.attributes == {"openinference.span.kind": "TOOL"}
     redacted = create_importer("importer.otlp.openinference").convert(export)
     assert redacted.output is None and redacted.steps[1].arguments is None
+
+
+@pytest.mark.parametrize(
+    ("payload", "mime_type", "expected"),
+    [
+        ("hello", "text/plain", None),
+        ('{"order_id": "1042"}', "text/plain", None),
+        ("hello", None, None),
+        ('{"order_id": "1042"}', "application/json", {"order_id": "1042"}),
+    ],
+)
+def test_openinference_imports_tool_arguments_by_content_type(
+    payload, mime_type, expected
+):
+    info = {"input__value": payload}
+    if mime_type is not None:
+        info["input__mime_type"] = mime_type
+    tool = span("t", "lookup", "TOOL", 1, **info)
+    export = {"resourceSpans": [{"scopeSpans": [{"spans": [tool]}]}]}
+    importer = create_importer("importer.otlp.openinference", include_content=True)
+    [recorded] = importer.convert(export).steps
+    assert (recorded.name, recorded.status, recorded.arguments) == (
+        "lookup",
+        "success",
+        expected,
+    )
+
+
+@pytest.mark.parametrize("child_start", [1, 2])
+def test_openinference_orders_ready_spans_by_time_after_their_parents(child_start):
+    spans = [
+        span("child", "lookup", "TOOL", child_start, parent="agent"),
+        span("late", "other workflow", "AGENT", 3),
+        span("agent", "agent", "AGENT", 2),
+        span("early", "first workflow", "AGENT", 0),
+    ]
+    export = {"resourceSpans": [{"scopeSpans": [{"spans": spans}]}]}
+    trace = create_importer("importer.otlp.openinference").convert(export)
+    assert [step.step_id for step in trace.steps] == ["early", "agent", "child", "late"]
+    assert trace.steps[2].started_at == child_start
 
 
 def test_jsonl_steps_become_a_trace_named_after_the_file(tmp_path):

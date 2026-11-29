@@ -1,5 +1,6 @@
 from typing import Any
 
+from tallyjudge.plugins.metrics.workflow._json import json_equal
 from tallyjudge.sdk.errors import UndefinedScore
 from tallyjudge.sdk.metrics import MetricBase, MetricSpec
 from tallyjudge.sdk.plugin import Plugin
@@ -32,7 +33,7 @@ class FinalStateMetric(MetricBase):
     plugin = Plugin("metric")
     spec = MetricSpec(
         "metric.workflow.final_state",
-        "1",
+        "2",
         {"final_state": dict[str, Any], "expected_state": dict[str, Any]},
         value_range=(0.0, 1.0),
     )
@@ -46,7 +47,7 @@ class FinalStateMetric(MetricBase):
         mismatched = [
             ".".join(path)
             for path, value in expected
-            if _at(final_state, path) != value
+            if not json_equal(_at(final_state, path), value)
         ]
         return MetricResult(
             (len(expected) - len(mismatched)) / len(expected),

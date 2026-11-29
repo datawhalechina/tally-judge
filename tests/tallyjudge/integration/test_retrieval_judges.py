@@ -4,8 +4,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from tallyjudge import Dataset, Evaluator, create_language_model, create_metric
+from tallyjudge import (
+    Dataset,
+    Evaluator,
+    create_cache_backend,
+    create_embedding_model,
+    create_language_model,
+    create_metric,
+)
 from tallyjudge.sdk.errors import InputValidationError, ModelOutputError
+from tallyjudge.sdk.testing import ScriptedClient
 
 
 @pytest.mark.asyncio
@@ -36,6 +44,59 @@ def make_judge(client, retries=0):
         client=client,
         model="offline-judge",
         structured_retries=retries,
+    )
+
+
+@pytest.mark.asyncio
+async def test_judges_on_different_endpoints_do_not_share_scores(tmp_path):
+    cache = create_cache_backend(
+        "cache.local.sqlite", path=tmp_path / "scores.db", namespace="same"
+    )
+    records = Dataset.from_records(
+        [{"user_input": "q", "reference": "a", "retrieved_contexts": ["a"]}]
+    )
+    for host, verdict, hit in [
+        ("first", 1, False),
+        ("next", 0, False),
+        ("next", 0, True),
+    ]:
+        client = ScriptedClient()
+        client.base_url = f"https://{host}.invalid/v1"
+        statement = {"statement": "a", "reason": "test", "attributed": verdict}
+        client.chat_reply(json.dumps({"classifications": [statement]}))
+        metric = create_metric("metric.rag.context_recall", llm=make_judge(client))
+        result = await Evaluator([metric], cache=cache).arun(records)
+        score = result.rows[0].metrics[metric.spec.id]
+        assert (score.value, score.cache_hit, len(client.calls)) == (
+            verdict,
+            hit,
+            int(not hit),
+        )
+
+
+@pytest.mark.parametrize(
+    ("factory", "plugin"),
+    [
+        (create_language_model, "model.openai_compatible.chat_completions"),
+        (create_embedding_model, "embedding.openai_compatible.embeddings"),
+    ],
+)
+def test_client_identity_for_snapshots(factory, plugin):
+    def snapshot(client, **config):
+        return factory(plugin, client=client, model="same", **config).config_snapshot()
+
+    first, second = ScriptedClient(), ScriptedClient()
+    assert snapshot(first) != snapshot(second)
+    assert snapshot(first, endpoint_id="tenant") == snapshot(
+        second, endpoint_id="tenant"
+    )
+    first.base_url = "https://sample.invalid/secret-path?key=sensitive"
+    second.base_url = "https://other.invalid/v1"
+    recorded = snapshot(first)
+    assert recorded != snapshot(second)
+    assert all(
+        part not in str(recorded)
+        for part in ("sample.invalid", "secret-path", "sensitive")
     )
 
 

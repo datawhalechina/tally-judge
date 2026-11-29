@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from tallyjudge import (
     Dataset,
@@ -12,6 +13,7 @@ from tallyjudge import (
     numeric_metric,
 )
 from tallyjudge.sdk import MetricBase, MetricResult, MetricSpec
+from tallyjudge.sdk.errors import InputValidationError
 
 FAITH = "metric.rag.faithfulness"
 ROW = {
@@ -127,7 +129,9 @@ def test_scores_without_details_keep_the_export_compact_and_version_3_still_load
 
 
 @pytest.mark.asyncio
-async def test_conversation_judge_reads_every_turn_of_a_multi_turn_dialogue(client):
+async def test_conversation_judge_reads_every_turn_of_a_multi_turn_dialogue(
+    client, monkeypatch
+):
     client.chat_reply(json.dumps({"reason": "第二轮直接修改了地址", "verdict": 0}))
     judge = create_language_model(
         "model.openai_compatible.chat_completions", client=client, model="judge"
@@ -138,16 +142,54 @@ async def test_conversation_judge_reads_every_turn_of_a_multi_turn_dialogue(clie
         criteria="助手在修改订单之前先确认订单号。",
     )
     messages = [
-        {"role": "user", "content": "帮我改收货地址"},
+        {"content": "帮我改收货地址", "role": "user"},
         {"role": "assistant", "content": "已改好"},
         {"role": "user", "content": "谢谢"},
     ]
+    checks = []
+    validate = TypeAdapter.validate_python
+
+    def count_validation(adapter, value, **kwargs):
+        if value == messages:
+            checks.append(adapter)
+        return validate(adapter, value, **kwargs)
+
+    monkeypatch.setattr(TypeAdapter, "validate_python", count_validation)
+    invalid = [
+        [],
+        [{"role": "visitor", "content": "x"}],
+        [{"role": "user", "content": 3}],
+        [{"role": "user", "content": "x", "extra": "x"}],
+    ]
     result = await Evaluator([metric]).arun(
-        Dataset.from_records([{"messages": messages}, {"messages": []}])
+        Dataset.from_records(
+            [{"messages": history} for history in [messages, *invalid]]
+        )
     )
-    judged, empty = (row.metrics[metric.spec.id] for row in result.rows)
+    judged, *rejected = (row.metrics[metric.spec.id] for row in result.rows)
     assert (judged.value, judged.reason) == (0.0, "第二轮直接修改了地址")
-    assert judged.inputs_sha256 is not None
-    assert (empty.status, empty.error.field) == ("error", "messages")
+    assert (
+        judged.inputs_sha256
+        == "38db9b713b6f3797a0c8fcedb552f1eeaa18e2d31f06a5d99bad52b14f9d9160"
+    )
+    assert all(
+        (item.status, item.error.field) == ("error", "messages") for item in rejected
+    )
     prompt = client.calls[0][1]["messages"][0]["content"]
     assert "帮我改收货地址" in prompt and "谢谢" in prompt and len(client.calls) == 1
+    assert len(checks) == 1
+    client.chat_reply(json.dumps({"reason": "第二轮直接修改了地址", "verdict": 0}))
+    direct = await metric.ascore_inputs({"messages": messages})
+    assert direct.value == judged.value
+    assert len(checks) == 2
+    assert client.calls[1][1]["messages"][0]["content"] == prompt
+    for history in invalid:
+        with pytest.raises(InputValidationError):
+            await metric.ascore_inputs({"messages": history})
+        with pytest.raises(ValidationError):
+            await metric.ascore(messages=history)
+    client.chat_reply(json.dumps({"reason": "第二轮直接修改了地址", "verdict": 0}))
+    assert (await metric.ascore(messages=messages)).value == judged.value
+    assert len(checks) == 3
+    assert len(client.calls) == 3
+    assert client.calls[2][1]["messages"][0]["content"] == prompt

@@ -135,6 +135,8 @@ description: 按任务查找内置指标的插件 ID、样本输入、模型依�
 
 在全部回答陈述中，计算参考答案不支持、却能归因于某类召回块的陈述占比。默认 `mode="relevant"` 统计被相关块支持的错误陈述，`mode="irrelevant"` 只统计由无关块独自支持的错误陈述。能支持任一参考陈述的块算相关块。
 
+默认 `revision="2"` 按陈述原文匹配裁判结果，同一原文多次出现时依次匹配。裁判漏掉、增加或改写陈述会得到 `model_output_error`。复跑依赖旧版位置匹配的实验时，设置 `revision="1"`。
+
 **输入**　`user_input`、`response`、`reference`、`retrieved_contexts`。
 
 **计算**　`llm`。**输出**　0～1，越低越好。
@@ -259,6 +261,8 @@ description: 按任务查找内置指标的插件 ID、样本输入、模型依�
 
 `expected_calls` 的每项含 `name` 和 `arguments`。工具名称与参数对象都相同才匹配，每次实际成功调用最多匹配一次。没有期望调用或未记录成功调用的参数时为 `undefined`。
 
+参数按 JSON 值比较。布尔值与数字分开比较，`1` 和 `1.0` 等价，对象键顺序不影响匹配，数组保留顺序。
+
 **输入**　`trace`、`expected_calls`。
 
 **计算**　本地，无模型。**输出**　0～1。
@@ -282,6 +286,8 @@ description: 按任务查找内置指标的插件 ID、样本输入、模型依�
 ### metric.workflow.final_state
 
 沿 `expected_state` 的嵌套路径核对 `final_state`，统计期望值匹配的比例。额外的状态字段不扣分，明细列出不匹配路径。空的期望状态为 `undefined`。
+
+每个期望值使用与工具参数相同的 JSON 比较规则。例如，状态 `{"paid": 1}` 与期望 `{"paid": true}` 的分数为 0。
 
 **输入**　`final_state`、`expected_state`。
 

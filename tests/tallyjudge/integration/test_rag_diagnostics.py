@@ -38,6 +38,7 @@ def model(client, name="diagnostic"):
         "model.openai_compatible.chat_completions",
         client=client,
         model=name,
+        endpoint_id="diagnostic-fixture",
         temperature=0.0,
         structured_retries=0,
     )
@@ -210,6 +211,47 @@ async def test_cancelled_second_rating_preserves_the_first_judgment_usage(client
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("passage_order", "reference_order", "expected"),
+    [
+        (["A", "A", "B"], ["A", "A", "B"], 1 / 3),
+        (["B", "A", "A"], ["A", "B", "A"], 1 / 3),
+        (["B", "B", "A"], ["A", "A", "B"], "verdict_statement_mismatch"),
+        (["A", "B"], ["A", "A", "B"], "verdict_count_mismatch"),
+    ],
+)
+async def test_noise_matches_verdicts_to_each_statement_occurrence(
+    client, passage_order, reference_order, expected
+):
+    metric = create_metric("metric.rag.noise_sensitivity", llm=model(client))
+    client.chat_reply('{"statements":["gold"]}')
+    client.chat_reply('{"statements":["A","A","B"]}')
+
+    def judgments(order, supported):
+        return json.dumps(
+            {
+                "statements": [
+                    {"statement": s, "reason": "test", "verdict": int(s == supported)}
+                    for s in order
+                ]
+            }
+        )
+
+    client.chat_reply(judgments(["gold"], "gold"))
+    client.chat_reply(judgments(passage_order, "B"))
+    client.chat_reply(judgments(reference_order, "A"))
+    run = await Evaluator([metric]).arun(
+        Dataset.from_records([dict(ROW, retrieved_contexts=["passage"])])
+    )
+    score = run.rows[0].metrics[metric.spec.id]
+    if isinstance(expected, str):
+        assert score.status == "error" and score.error.code == expected
+    else:
+        assert (score.status, score.value) == ("success", expected)
+    assert run.metrics[metric.spec.id]["revision"] == "2"
+
+
+@pytest.mark.asyncio
 async def test_noise_mode_and_model_partition_cache_and_bindings(client, tmp_path):
     cache = create_cache_backend(
         "cache.local.sqlite", namespace="noise", path=tmp_path / "cache.db"
@@ -230,8 +272,12 @@ async def test_noise_mode_and_model_partition_cache_and_bindings(client, tmp_pat
                 json.dumps(
                     {
                         "statements": [
-                            {"statement": str(i), "reason": "fixture", "verdict": v}
-                            for i, v in enumerate(flags)
+                            {"statement": s, "reason": "fixture", "verdict": v}
+                            for s, v in zip(
+                                ["gold"] if len(flags) == 1 else "ABCD",
+                                flags,
+                                strict=True,
+                            )
                         ]
                     }
                 )

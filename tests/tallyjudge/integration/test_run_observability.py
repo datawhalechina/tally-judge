@@ -114,8 +114,12 @@ async def test_cold_sampling_cache_hits_and_deployment_invalidation(client, tmp_
     def evaluator(model, namespace):
         metric = create_metric(
             RELEVANCE,
-            llm=create_language_model(CHAT, model=model, client=client),
-            embeddings=create_embedding_model(EMBED, model="vectors", client=client),
+            llm=create_language_model(
+                CHAT, model=model, client=client, endpoint_id="test"
+            ),
+            embeddings=create_embedding_model(
+                EMBED, model="vectors", client=client, endpoint_id="test"
+            ),
             strictness=2,
         )
         return Evaluator(
@@ -412,3 +416,30 @@ async def test_prior_cancellation_deadline_also_bounds_event_delivery():
         ) == ("cancelled", False)
     finally:
         release.set()
+
+
+@pytest.mark.asyncio
+async def test_completed_run_limits_event_flush_to_cleanup_timeout():
+    release = asyncio.Event()
+
+    class Buffered(Recorder):
+        async def aflush_run(self, run_id):
+            await release.wait()
+
+    task = asyncio.create_task(
+        Evaluator(
+            [create_metric("metric.text.exact_match")],
+            config=ExecutionConfig(cleanup_timeout=0.02),
+            event_sink=Buffered(),
+        ).arun(Dataset.from_records([{"response": "a", "reference": "a"}]))
+    )
+    try:
+        done, _ = await asyncio.wait({task}, timeout=0.5)
+        assert task in done
+        result = task.result()
+        assert result.run_status == "completed"
+        assert result.rows[0].metrics["metric.text.exact_match"].value == 1.0
+        assert result.events_complete is False
+    finally:
+        release.set()
+        await task

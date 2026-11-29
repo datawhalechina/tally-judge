@@ -1,4 +1,6 @@
+import heapq
 import json
+from collections import defaultdict
 from collections.abc import Collection
 from typing import Any, Literal
 
@@ -27,6 +29,46 @@ def _attributes(span: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
+def _tool_arguments(attributes: dict[str, Any]) -> dict[str, Any] | None:
+    payload = attributes.get("input.value")
+    mime = attributes.get("input.mime_type", "").partition(";")[0].strip().lower()
+    if payload is None or mime not in ("", "application/json"):
+        return None
+    try:
+        value = json.loads(payload)
+    except json.JSONDecodeError:
+        if mime:
+            raise
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _ordered_spans(
+    spans: list[dict[str, Any]], known: set[str]
+) -> list[dict[str, Any]]:
+    """Visit parents first, choosing the earliest available span at each step."""
+    children: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    ready: list[tuple[int, int]] = []
+    for index, span in enumerate(spans):
+        priority = (int(span["startTimeUnixNano"]), index)
+        parent = span.get("parentSpanId")
+        if parent in known:
+            children[parent].append(priority)
+        else:
+            ready.append(priority)
+    heapq.heapify(ready)
+    ordered = []
+    while ready:
+        _, index = heapq.heappop(ready)
+        span = spans[index]
+        ordered.append(span)
+        for child in children.get(span["spanId"], ()):
+            heapq.heappush(ready, child)
+    if len(ordered) != len(spans):
+        raise ValueError("Span parent links must be acyclic")
+    return ordered
+
+
 class OpenInferenceTraceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     include_content: bool = False
@@ -48,10 +90,6 @@ class OpenInferenceTrace:
     def _step(self, span: dict[str, Any], known: Collection[str]) -> WorkflowStep:
         attributes = _attributes(span)
         kind = attributes.get("openinference.span.kind", "UNKNOWN")
-        arguments = None
-        if self.include_content and kind == "TOOL" and "input.value" in attributes:
-            parsed = json.loads(attributes["input.value"])
-            arguments = parsed if isinstance(parsed, dict) else None
         parent = span.get("parentSpanId")
         return WorkflowStep(
             step_id=span["spanId"],
@@ -61,7 +99,9 @@ class OpenInferenceTrace:
             status="error"
             if span.get("status", {}).get("code") in _ERROR
             else "success",
-            arguments=arguments,
+            arguments=_tool_arguments(attributes)
+            if self.include_content and kind == "TOOL"
+            else None,
             result=attributes.get("output.value") if self.include_content else None,
             agent_id=attributes.get("agent.name"),
             started_at=int(span["startTimeUnixNano"]) / 1e9,
@@ -85,22 +125,14 @@ class OpenInferenceTrace:
         traces = {span["traceId"] for span in spans}
         if len(traces) != 1:
             raise ValueError("The export must contain the spans of exactly one trace")
-        by_id = {span["spanId"]: span for span in spans}
-        depth: dict[str, int] = {}
-
-        def level(span: dict[str, Any]) -> int:
-            key = span["spanId"]
-            if key not in depth:
-                parent = by_id.get(span.get("parentSpanId"))
-                depth[key] = 0 if parent is None else level(parent) + 1
-            return depth[key]
-
-        spans.sort(key=lambda span: (int(span["startTimeUnixNano"]), level(span)))
-        root = next(span for span in spans if level(span) == 0)
+        known = {span["spanId"] for span in spans}
+        if len(known) != len(spans):
+            raise ValueError("Span IDs must be unique")
+        spans = _ordered_spans(spans, known)
         return WorkflowTrace(
             run_id=self.run_id or traces.pop(),
-            steps=[self._step(span, by_id.keys()) for span in spans],
-            output=_attributes(root).get("output.value")
+            steps=[self._step(span, known) for span in spans],
+            output=_attributes(spans[0]).get("output.value")
             if self.include_content
             else None,
         )

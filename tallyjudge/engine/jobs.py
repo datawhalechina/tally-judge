@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 import json
 import logging
 from abc import ABC, abstractmethod
@@ -31,6 +30,7 @@ from tallyjudge.sdk.results import (
     RowTaskResult,
     ScoreResult,
 )
+from tallyjudge.sdk.sync import invoke
 
 logger = logging.getLogger(__package__)
 type RowFunction = Callable[
@@ -265,9 +265,7 @@ class ExperimentJob(Job[RowTaskResult]):
 
     async def perform(self, record: dict[str, Any]) -> RowTaskResult:
         try:
-            output = self.function(record)
-            if inspect.isawaitable(output):
-                output = await output
+            output = await invoke(self.function, record)
             if output is None:
                 return RowTaskResult("skipped")
             if not isinstance(output, dict):

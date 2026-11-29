@@ -2,6 +2,7 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter
 
+from tallyjudge.plugins.metrics.workflow._json import json_equal
 from tallyjudge.plugins.metrics.workflow._trace import Trace, tool_calls
 from tallyjudge.sdk.errors import UndefinedScore
 from tallyjudge.sdk.metrics import MetricBase, MetricSpec
@@ -26,7 +27,7 @@ class ToolArgumentsMetric(MetricBase):
     plugin = Plugin("metric")
     spec = MetricSpec(
         "metric.workflow.tool_arguments",
-        "1",
+        "2",
         {"trace": Trace, "expected_calls": Annotated[list, AfterValidator(_calls)]},
         value_range=(0.0, 1.0),
     )
@@ -36,15 +37,17 @@ class ToolArgumentsMetric(MetricBase):
     ) -> MetricResult:
         if not expected_calls:
             raise UndefinedScore("no_expected_calls")
-        recorded = tool_calls(trace)
-        if any(step["arguments"] is None for step in recorded):
+        remaining = tool_calls(trace)
+        if any(step["arguments"] is None for step in remaining):
             raise UndefinedScore("arguments_not_recorded")
-        remaining = [(step["name"], step["arguments"]) for step in recorded]
         unmatched = []
         for call in expected_calls:
-            wanted = (call["name"], call["arguments"])
-            if wanted in remaining:
-                remaining.remove(wanted)
+            for index, step in enumerate(remaining):
+                if step["name"] == call["name"] and json_equal(
+                    step["arguments"], call["arguments"]
+                ):
+                    remaining.pop(index)
+                    break
             else:
                 unmatched.append(call["name"])
         return MetricResult(
