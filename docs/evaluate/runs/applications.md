@@ -3,11 +3,13 @@ title: 接入自己的应用
 description: 用同一份题集调用应用，把真实回答和召回结果交给指标评分。
 ---
 
+> **适用版本**　用 `@experiment` 包装 Python 函数在发行版 0.1.0 与源码版均可；HTTP 与命令行运行器仅源码版提供。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+
 题集通常只有问题、参考答案和参考证据文本。要测一次新的检索策略，可以用 `@experiment` 对每道题调用应用，让应用返回这次实际找到的材料和给出的答案。已有这些输出的读者可以直接用 `Evaluator` 评分，参见[给第一条 RAG 回答评分](/evaluate/rag/quickstart)。
 
 ## 用两道题跑一次应用
 
-下面的图书馆问答应用用本地索引回答问题。一条借期规定已经过时，题集保留了现行规定和它的文档 ID。先[安装基础包](/evaluate/installation)，把下面的代码保存为 `evaluate_app.py`，运行 `python evaluate_app.py`（uv 项目用 `uv run python evaluate_app.py`）。示例使用 Python 函数，无需启动服务。
+下面的图书馆问答应用用本地索引回答问题。一条借期规定已经过时，题集保留了现行规定和它的文档 ID。先[安装 TallyJudge](/evaluate/installation)，把下面的代码保存为 `evaluate_app.py`，运行 `python evaluate_app.py`（uv 项目用 `uv run python evaluate_app.py`）。示例使用 Python 函数，无需启动服务。
 
 ```python
 from tallyjudge import Dataset, create_metric, experiment

@@ -5,11 +5,13 @@ sidebar:
 description: 用同一道销量题，分别检验两条 SQL 的含义和它们在给定数据上的输出。
 ---
 
+> **适用版本**　仅源码版。发行版 0.1.0 没有表格比较和 SQL 语义这两项指标。[安装源码版](/evaluate/installation#从源码运行)
+
 业务问题是“每种商品一共卖了多少件”。参考查询按商品求数量之和，候选查询按商品数记录条数。如果每笔交易恰好只买一件，两条查询会交出同一张表。下面先用 SQLite 验证这个现象，再看两种指标各能回答什么问题。
 
 ## 在本地比较结果表
 
-需要 Python 3.12+ 和源码版的 `table-comparison` 扩展。按[安装指南](/evaluate/installation)取得仓库，在仓库根目录保存以下代码为 `check_sql.py`，运行 `uv run --extra table-comparison python check_sql.py`。样本数据和数据库都在内存中，无需模型。
+需要源码版的 `table-comparison` 扩展。按[安装指南](/evaluate/installation#从源码运行)取得仓库，在仓库根目录保存以下代码为 `check_sql.py`，运行 `uv run --extra table-comparison python check_sql.py`。样本数据和数据库都在内存中，无需模型。
 
 ```python
 import csv

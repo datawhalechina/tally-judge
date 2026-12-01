@@ -24,3 +24,5 @@ description: 从空目录运行第一个示例，按已有数据选择评测方�
 - [接入自己的应用](/evaluate/runs/applications)或[编写业务评分规则](/evaluate/runs/scoring-rules)。
 - [用配置文件复跑评测](/evaluate/runs/suites)，查[CLI 参数](/evaluate/reference/cli)和[TOML 字段](/evaluate/reference/suite-config)。
 - [解释分数、失败与覆盖率](/evaluate/reference/status)，再[按样本比较两次运行](/evaluate/runs/results)。
+- 题量大或裁判限流时，[用缓存只补跑失败的题](/evaluate/runs/cache-and-retry)。要在流水线里拦住退步，[设置回归门槛](/evaluate/runs/ci)。
+- 遇到报错或拿不到分数，查[常见问题排查](/evaluate/troubleshooting)。全部内置插件和参数列在[内置插件清单](/evaluate/reference/plugins)。

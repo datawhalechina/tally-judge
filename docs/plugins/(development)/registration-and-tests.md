@@ -3,6 +3,8 @@ title: 注册与测试
 description: 声明插件入口，生成清单，检查安装后的插件发现，并用离线样本验证实际分数。
 ---
 
+> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk` 和 `manifest` 命令。[安装源码版](/evaluate/installation#从源码运行)
+
 本页从仓库根目录操作，使用已通过 `uv sync` 配好的开发环境和仓库自带的[长度比插件包](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)。把插件装进运行评测的同一个 Python 环境后，工厂函数和命令行都能通过 ID 找到它。
 
 ## 准备一个可安装的包
