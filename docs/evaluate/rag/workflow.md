@@ -5,6 +5,8 @@ description: 从知识库切片生成带参考答案的题集，接入实际检�
 
 只有知识库、还没有标准问答时，可以先从切片生成问题和参考答案。然后让被测系统逐题检索、作答，分别检查它找回了多少参考证据，以及回答是否有实际召回内容作为依据。已有题集的读者可以直接从第二步开始。
 
+下面的出题和作答步骤需要[源码版及 `openai` 扩展](/evaluate/installation)，并按 [RAG 快速开始](/evaluate/rag/quickstart)在终端设置模型名与密钥。下载的 Python 示例自带样本；正文中的函数用于接入你自己的模型和检索器。
+
 ## 1. 从切片生成题集
 
 下面两条切片来自同一份退货指南。`chunk_id` 使用检索索引中的唯一标识。之后评测按 ID 比对，如果一侧用文件名、另一侧用切片编号，同一段原文也会被算成漏召回。
@@ -55,14 +57,14 @@ async def score_testset(dataset, ask, judge):
     )
 ```
 
-在同一个异步入口中调用 `run = await score_testset(testset.to_dataset(), ask, judge)`。实验把原题的参考字段和 `ask` 的返回值配在一起评分。只把问题传给 `ask`，这样即使检索漏掉出题用的切片，也能看到这次漏召回对回答的影响。手头只有现成的召回块时，可以用它们生成回答，再评测回答质量。[根据已召回片段作答的示例](/examples/rag_answer_then_score.py)
+在同一个异步入口中调用 `run = await score_testset(testset.to_dataset(), ask, judge)`。实验把原题的参考字段和 `ask` 的返回值配在一起评分。只把问题传给 `ask`，这样即使检索漏掉出题用的切片，也能看到这次漏召回对回答的影响。手头只有现成的检索文本时，可以用它们生成回答，再评测回答质量。[根据已召回片段作答的示例](/examples/rag_answer_then_score.py)
 
 ## 3. 如何读分数
 
 | 想知道什么 | 怎么看 |
 | --- | --- |
 | 找齐了出题证据吗？ | `id_context_recall` 比较参考 ID 和实际召回 ID。例如参考证据为 A、B，只命中 A，召回率就是 0.5。|
-| 回答里有多少陈述有依据？ | `faithfulness` 把回答拆成陈述，判断每条是否得到实际召回文本的支持。某些要点即使漏答，已给出的陈述仍可能全部有依据。|
+| 回答里有多少陈述有依据？ | `faithfulness` 把回答拆成陈述，判断每条是否得到实际检索文本的支持。某些要点即使漏答，已给出的陈述仍可能全部有依据。|
 | 哪一题拉低了得分？ | 用 `run.row_for(case_id).metrics` 看该题各指标的 `status`、`value` 和 `error`。汇总时同时看 `run.summary` 里的 `mean` 和 `coverage`，前者只统计有效得分，后者给出有效得分占样本的比例。|
 
 要检验回答是否答对参考答案，可再加 `create_metric("metric.rag.answer_accuracy", llm=judge)`。比较两种检索设置时，复用同一份 `dataset`，分别传入各自的 `ask`，便能按同一个 `case_id` 对比。[指标选择](/evaluate/rag/metrics)

@@ -9,14 +9,14 @@ const inter = {
 };
 
 const products = [
-  { label: "测评", path: "/evaluate" },
+  { label: "评测", path: "/evaluate" },
   { label: "插件", path: "/plugins" },
   // { label: "可视化", path: "/visualization" },
 ];
 
 export default defineConfig({
   title: "TallyJudge",
-  description: "用 TallyJudge 评测 RAG 与 Agent 应用，开发自定义指标与模型适配器。",
+  description: "用 Python 和命令行评测 RAG、Agent 与 Text2SQL，比较运行结果并开发自定义指标。",
   content: { root: ".", exclude: ["public/**"] },
   deployment: { site: process.env.DOCS_SITE, base: process.env.DOCS_BASE || "/" },
   logo: { image: "/icon.png", text: "TallyJudge" },

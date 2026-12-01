@@ -3,13 +3,11 @@ title: 接入自己的应用
 description: 用同一份题集调用应用，把真实回答和召回结果交给指标评分。
 ---
 
-题集通常只有问题、标准答案和参考证据。要测一次新的检索策略，可以用 `@experiment` 对每道题调用应用，让应用返回这次实际找到的材料和给出的答案。已有这些输出的读者可以直接用 `Evaluator` 评分，参见[给第一条 RAG 回答评分](/evaluate/rag/quickstart)。
+题集通常只有问题、参考答案和参考证据文本。要测一次新的检索策略，可以用 `@experiment` 对每道题调用应用，让应用返回这次实际找到的材料和给出的答案。已有这些输出的读者可以直接用 `Evaluator` 评分，参见[给第一条 RAG 回答评分](/evaluate/rag/quickstart)。
 
 ## 用两道题跑一次应用
 
-同步的 `@experiment` 函数和函数指标在工作线程中运行，可用 `ExecutionConfig.max_concurrency` 限制并发。异步函数在评测的事件循环中运行。同步调用超时后，已经开始的 I/O 仍会继续；若线程在 `cleanup_timeout` 内没有退出，评测会停止调度并在结果中记录清理警告。需要限制外部操作的实际耗时时，请同时设置客户端的请求超时。
-
-下面的图书馆问答应用用本地索引回答问题。一条借期规定已经过时，题集保留了现行规定和它的文档 ID。运行示例只需安装 TallyJudge。
+下面的图书馆问答应用用本地索引回答问题。一条借期规定已经过时，题集保留了现行规定和它的文档 ID。先[安装基础包](/evaluate/installation)，把下面的代码保存为 `evaluate_app.py`，运行 `python evaluate_app.py`（uv 项目用 `uv run python evaluate_app.py`）。示例使用 Python 函数，无需启动服务。
 
 ```python
 from tallyjudge import Dataset, create_metric, experiment
@@ -53,10 +51,26 @@ for row in run.rows:
 
 ## 选择接入方式
 
-| 应用入口 | 调用方式 |
-| --- | --- |
-| Python 函数 | 用 `@experiment` 包装函数。函数返回字段字典，返回 `None` 表示跳过该题。异步客户端可写为 `async def` 并用 `await answer.arun(...)` 运行。 |
-| HTTP 服务 | 把 `create_runner("runner.http.json", url=...)` 传给 `experiment`。运行器用 POST 发送 JSON 对象，读取响应里的 JSON 对象。 |
-| 命令行程序 | 把 `create_runner("runner.command.json", command=[...])` 传给 `experiment`。程序从标准输入读取一个 JSON 对象，将结果对象写到标准输出。 |
+| 应用入口 | 运行前准备 | 一道题如何调用 |
+| --- | --- | --- |
+| Python 函数 | 准备可调用的同步或异步函数，示例中的 `answer` 可直接运行。 | 用 `@experiment` 包装。函数返回字段字典，返回 `None` 表示跳过该题。异步函数用 `await answer.arun(...)` 运行。 |
+| HTTP 服务 | 先启动自己的服务，确认端点能接收 JSON POST 并返回 JSON 对象。 | `runner.http.json` 发送所选输入列。服务可返回 `{"response": "周一"}`，供完全匹配指标使用。 |
+| 命令行程序 | 准备可执行命令或脚本，确认可在当前目录启动。 | `runner.command.json` 启动子进程，将一题的 JSON 对象写入标准输入。程序应向标准输出写一个 JSON 结果对象，将诊断日志写到标准错误。 |
 
-HTTP 和命令行运行器默认只发送 `user_input`。应用还需要语言等信息时，用 `input_fields=["user_input", "language"]` 指定要传的全部字段。运行结束后，`run.row_for("loans").task` 保留该题的执行状态和应用输出。要看改版后哪些题变差，接着阅读[保存与比较结果](/evaluate/runs/results)。
+例如，自己的 HTTP 服务已经能处理 `{"user_input": "哪天闭馆？"}` 时，沿用上例的 `cases` 和 `exact`，将函数调用替换为：
+
+```python
+from tallyjudge import create_runner, experiment
+
+service = experiment(create_runner("runner.http.json", url="http://127.0.0.1:8000/answer"))
+run = service.run(cases, metrics=[exact])
+print(run.row_for("loans").task)
+```
+
+把 URL 换成实际端点。使用命令行程序时，将上例的 `create_runner(...)` 换为 `create_runner("runner.command.json", command=["python", "answer.py"])`，其中 `answer.py` 是你准备好的脚本。两种运行器默认只发送 `user_input`。应用还需要语言等信息时，用 `input_fields=["user_input", "language"]` 指定需要的全部列名。参考答案保留在题集中用于评分。[运行器参考](/evaluate/reference/runners)
+
+## 并发与请求超时
+
+当两道题要同时调用同一个服务时，可以给 `answer.run(...)` 传入 `config=ExecutionConfig(max_concurrency=2)`。`ExecutionConfig` 从 `tallyjudge` 导入。同步的 `@experiment` 函数和函数指标在工作线程中运行，异步函数在评测的事件循环中运行。
+
+对可能阻塞的网络请求，请同时设置客户端的请求超时。评测超时后，已经在线程中开始的 I/O 仍可能继续。若线程在 `cleanup_timeout` 内没有退出，评测会停止调度并记录清理警告。运行结束后，`run.row_for("loans").task` 保留该题的执行状态和输出。要比较两版应用，请继续阅读[保存与比较结果](/evaluate/runs/results)。

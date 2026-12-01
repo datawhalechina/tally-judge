@@ -3,7 +3,15 @@ title: 怎样选择 RAG 评测指标
 description: 按评测数据选择检索或回答指标，解读逐题分数和覆盖率。
 ---
 
-同一道退货问题，检索器可能找齐了规则，回答却把承担运费的一方写反了。要定位问题，可以分别检查召回了哪些块、块排在什么位置，以及回答有没有用对证据。
+同一道退货问题，检索器可能找齐了规则，回答却把承担运费的一方写反了。要定位问题，先看手里的标注能回答什么，再决定是否需要裁判。
+
+| 手头的数据 | 可以先回答的问题 | 从哪里开始 |
+| --- | --- | --- |
+| 检索块 ID、标注为相关的块 ID | 找回了多少相关块，多找了多少无关块？ | [本地 ID 精度和召回](#有标注的证据块-id) |
+| 检索文本、参考证据文本，没有可对齐的 ID | 按文本相似度判断，相关块排在哪里、漏了哪些？ | [本地文本匹配](#有两组文本没有块-id) |
+| 问题、回答和检索文本，没有参考答案 | 回答中的事实有证据吗？ | [用忠实度核对证据](/evaluate/rag/quickstart) |
+| 问题、检索文本和参考答案 | 有用的块是否靠前、参考答案得到多少支持？ | 下表中的有参考精度和上下文召回 |
+| 问题、回答和参考答案 | 回答与参考答案相符吗？ | 下表中的答案准确度 |
 
 ## 有标注的证据块 ID
 
@@ -16,7 +24,42 @@ description: 按评测数据选择检索或回答指标，解读逐题分数和�
 
 例如，问题只问退货期限，返回了「期限」和「客服时间」，精度为 1/2，召回率为 1。问题同时问期限和运费，只返回「期限」，精度为 1，召回率为 1/2。[运行 ID 检索示例](/examples/rag_retrieval_ids.py)
 
-## 有召回文本或参考答案
+## 有两组文本，没有块 ID
+
+将检索器按原顺序返回的文本放入 `retrieved_contexts`，人工标注的参考证据文本放入 `reference_contexts`。安装 `text-distance` 可选依赖后，两项指标都可在本地运行。[安装与可选依赖](/evaluate/installation)
+
+| 指标 ID | 计算方法 |
+| --- | --- |
+| `metric.retrieval.text_context_precision` | 检索文本与任一参考文本的相似度达到阈值即命中，对各命中位置的前缀精度求平均。 |
+| `metric.retrieval.text_context_recall` | 每个参考文本只要在检索文本中找到匹配，就算找回。得分为找回的参考文本比例。 |
+
+默认距离为 `levenshtein`，命中条件是相似度 **大于或等于** `threshold=0.5`。改写幅度大的同义句可能无法命中，样板措辞相似的无关段落也可能命中。可在已标注样本上检查误配，再决定阈值。
+
+```python
+from tallyjudge import Dataset, Evaluator, create_metric
+
+sample = {
+    "case_id": "policy",
+    "retrieved_contexts": ["XYZ", "ABC"],
+    "reference_contexts": ["ABC"],
+}
+metrics = [
+    create_metric("metric.retrieval.text_context_precision"),
+    create_metric("metric.retrieval.text_context_recall"),
+]
+scores = Evaluator(metrics).run(Dataset.from_records([sample])).row_for("policy").metrics
+for metric in metrics:
+    print(metric.spec.id, scores[metric.spec.id].value)
+```
+
+```text
+metric.retrieval.text_context_precision 0.5
+metric.retrieval.text_context_recall 1.0
+```
+
+第一块没有命中，唯一匹配在第二位，因此它所在位置的精度为 1/2。唯一参考文本已找回，召回率为 1。
+
+## 有检索文本或参考答案
 
 以下指标都需要语言模型，`user_input` 都是原问题。按实际具备的数据选择指标，并通过 `create_metric(指标 ID, llm=judge)` 创建。
 
@@ -24,8 +67,8 @@ description: 按评测数据选择检索或回答指标，解读逐题分数和�
 | --- | --- | --- |
 | 对参考答案有用的块是否排在前面 | `metric.rag.context_precision_with_reference` | `retrieved_contexts`、`reference` |
 | 缺少参考答案时，哪些排在前面的块对系统回答有用 | `metric.rag.context_precision_without_reference` | `retrieved_contexts`、`response` |
-| 参考答案里的事实能否从召回块找到依据 | `metric.rag.context_recall` | `retrieved_contexts`、`reference` |
-| 系统回答里的陈述能否从召回块找到依据 | `metric.rag.faithfulness` | `retrieved_contexts`、`response` |
+| 参考答案里的事实能否从检索文本找到依据 | `metric.rag.context_recall` | `retrieved_contexts`、`reference` |
+| 系统回答里的陈述能否从检索文本找到依据 | `metric.rag.faithfulness` | `retrieved_contexts`、`response` |
 | 系统回答是否答对了问题 | `metric.rag.answer_accuracy` | `response`、`reference` |
 
 退货示例按顺序返回了「客服时间」「签收后 7 天内申请」「运费由买家承担」。参考答案包含后两条，系统回答却写成了「7 天内申请，运费由商家承担」。

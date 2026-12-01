@@ -1,9 +1,9 @@
 ---
-title: 查找并使用插件
+title: 查看和使用已安装的插件
 description: 在当前环境查找已安装的插件，按 ID 创建指标，用一道样本验证评分。
 ---
 
-在安装了 TallyJudge 的 uv 项目中运行 `uv run tallyjudge metrics list`，可以查看当前环境能发现的指标。模型、导入器等其他种类可用 Python 查询。比如，列出可用的轨迹与数据导入器：
+在已[安装源码版](/evaluate/installation)的 uv 项目中运行 `uv run tallyjudge metrics list`，可以查看当前环境能发现的指标。模型、导入器等其他种类可用 Python 查询。比如，列出可用的轨迹与数据导入器：
 
 ```python
 from tallyjudge.registry import registry

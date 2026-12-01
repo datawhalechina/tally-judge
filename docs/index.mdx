@@ -1,6 +1,6 @@
 ---
 title: TallyJudge 文档
-description: 运行 RAG、Agent 与 Text2SQL 测评，查找或开发插件。
+description: 浏览评测、插件与可视化文档导航，按手头的数据选择 TallyJudge 教程。
 mode: custom
 ---
 
@@ -10,15 +10,14 @@ mode: custom
 
 # TallyJudge 文档
 
-用 TallyJudge 检查 RAG 回答是否有依据、Agent 有没有调对工具，或两条 SQL 是否等价。第一次使用，可以从两道图书馆问答开始，用 Python 3.12 或更高版本在本地跑完一次评测。
+TallyJudge 是 Datawhale 维护的 Python 评测库，支持在命令行复跑实验。你可以给已有回答打分，也可以在同一批样本上比较两版应用的表现。项目处于 Alpha 阶段，本文档对应源码主线。
 
 <div class="tj-start">
 
-[运行第一个离线示例](/evaluate/runs/applications)
-[查看全部指标](/evaluate/reference/metrics)
+[运行第一个离线示例](/evaluate/quickstart)
+[安装与版本选择](/evaluate/installation)
 
 </div>
-
 </div>
 
 ![TallyJudge](/icon.png)
@@ -27,36 +26,24 @@ mode: custom
 
 ## 文档导航
 
-<CardGroup cols={2}>
-  <Card title="测评" href="/evaluate" icon="list-checks" arrow>准备样本，为 RAG、Agent 和 Text2SQL 选择指标，运行并比较结果。</Card>
-  <Card title="插件" href="/plugins" icon="plug" arrow>使用现成的指标和框架适配，或开发、注册自己的插件。</Card>
+<CardGroup cols={3}>
+  <Card title="评测" href="/evaluate" icon="list-checks" arrow>准备样本，为 RAG、Agent 或 Text2SQL 任务选择指标，比较两次运行的结果。</Card>
+  <Card title="插件" href="/plugins" icon="plug" arrow>查看已安装的插件，接入模型和 Agent 框架，或把自己的评分规则封装成指标。</Card>
+  <Card title="可视化" icon="chart-column">规划中。后续将在这里介绍如何用图表查看评测结果。</Card>
 </CardGroup>
 
-## 按手头的数据开始
+## 按手头的数据选教程
 
-<CardGroup cols={2}>
-  <Card title="我有问题、回答和召回块" href="/evaluate/rag/quickstart" icon="messages-square" arrow>
-    用裁判模型核对一条退货回答，分别检查证据是否找齐、排序是否合理、回答是否有依据。
-  </Card>
-  <Card title="我有召回块 ID 和相关性标注" href="/evaluate/rag/metrics#有标注的证据块-id" icon="list-checks" arrow>
-    对照召回 ID 与标注 ID，在本地计算检索精度和召回率。
-  </Card>
-  <Card title="我只有知识库，还没有评测题" href="/evaluate/rag/workflow" icon="book-open" arrow>
-    从文档生成问题、参考答案与证据块，再让自己的检索和作答系统跑同一份题集。
-  </Card>
-  <Card title="我有 Agent 的工具调用日志" href="/evaluate/agent/traces" icon="workflow" arrow>
-    导入 JSONL 轨迹，在本地检查工具是否调对，以及实际参数有没有指向错误的订单。
-  </Card>
-</CardGroup>
-
-## 运行和比较评测
-
-| 想完成的事 | 对应指南 |
+| 已有的数据 | 从这里开始 |
 | --- | --- |
-| 把已有数据接进框架 | [核对样本字段，映射自己的列名](/evaluate/reference/fields) |
-| 判断两条 SQL 是否等价，或比较查询返回的结果表 | [选择 Text2SQL 指标](/evaluate/reference/metrics#sql-与查询结果) |
-| 按业务验收标准判分 | [编写评分函数或五级量表](/evaluate/runs/scoring-rules) |
-| 在命令行复跑同一批样本 | [把题集和指标写进 TOML 配置](/evaluate/runs/suites) |
-| 确认新版本改好了哪些题，又退步了哪些题 | [按样本 ID 比较两次结果](/evaluate/runs/results) |
+| 问题、回答和检索文本 | [检查回答是否有依据](/evaluate/rag/quickstart)。有参考答案时，还可以检查检索排序和证据覆盖情况。 |
+| 检索结果和人工标注 | [在本地计算检索精度与召回率](/evaluate/rag/metrics)。有片段 ID 时按 ID 匹配，只有文本时按字符串相似度匹配。 |
+| 知识库文档 | [从知识库生成评测样本](/evaluate/rag/workflow)，再让自己的应用逐题作答。 |
+| Agent 工具日志和业务状态 | [用退款任务评测 Agent](/evaluate/agent)，分别核对工具调用和订单的最终状态。 |
+| SQL 查询或查询结果表 | [评测 Text2SQL](/evaluate/text2sql)，判断两条 SQL 的含义，或比较它们在同一份数据上的结果。 |
+
+## 常用参考
+
+[样本字段与示例](/evaluate/reference/fields) · [内置指标速查](/evaluate/reference/metrics) · [结果与状态码](/evaluate/reference/status) · [插件 SDK](/plugins/sdk)
 
 </div>

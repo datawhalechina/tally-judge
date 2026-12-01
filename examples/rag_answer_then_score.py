@@ -1,6 +1,6 @@
 """Generate a RAG answer from retrieved passages, then judge its accuracy.
 
-Run from the repository root:
+Set OPENAI_API_KEY and JUDGE_MODEL in the shell, then run from the repository root:
     uv run --extra openai examples/rag_answer_then_score.py
 """
 
@@ -10,12 +10,6 @@ import os
 from openai import AsyncOpenAI
 
 from tallyjudge import Dataset, create_language_model, create_metric, experiment
-
-# Edit these example values or supply them in your shell.
-os.environ.setdefault("OPENAI_API_KEY", "your-api-key")
-os.environ.setdefault("JUDGE_MODEL", "gpt-4o-mini")
-# For an OpenAI-compatible endpoint, uncomment and edit the URL.
-# os.environ.setdefault("OPENAI_BASE_URL", "http://localhost:8000/v1")
 
 
 async def main() -> None:

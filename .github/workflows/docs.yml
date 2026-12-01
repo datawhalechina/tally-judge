@@ -24,6 +24,9 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@v6
+        with:
+          # Blume reads each page's last modification date from Git history.
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 24

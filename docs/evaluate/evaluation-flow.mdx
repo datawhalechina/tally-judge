@@ -3,7 +3,7 @@ title: 一次评测如何运行
 description: 从已有回答或被测应用出发，看一条样本如何变成分数，以及怎样读取覆盖率和失败原因。
 ---
 
-评测一道“签收几天内可以退货”的题，先看手里有没有系统的实际回答。如果已经记录了回答和召回块，就可以直接打分。如果只有问题和参考答案，就先运行被测应用，拿到它这一次真正给用户的回答。两个入口使用相同的指标。
+评测一道“签收几天内可以退货”的题，先看手里有没有系统的实际回答。如果已经记录了回答和检索文本，就可以直接打分。如果只有问题和参考答案，就先运行被测应用，拿到它这一次真正给用户的回答。两个入口使用相同的指标。
 
 ## 从哪里开始
 
@@ -25,37 +25,8 @@ flowchart TD
 
 自研 Agent 可以直接返回与指标约定相符的字段。把平台调用封装成可复用插件时，`Runner` 负责逐题调用应用，`Importer` 负责转换已有记录。比如，拿到 LangChain v2 事件后可用 `importer.langchain.trace` 转成轨迹，再和自研 Agent 的轨迹使用同一项工具指标。具体选择取决于系统实际记录了哪些信息。[插件与公共接口](/plugins/sdk)
 
-## 用三条记录读懂结果
+## 从运行结果回到单题
 
-下面用本地文本指标评估客服系统输出的政策编号。第一条答对，第二条答错，第三条缺少系统回答。整个例子只需安装 TallyJudge。
+在[第一次本地评测](/evaluate/quickstart)的三条记录中，第二题得了零分，第三题则缺少系统回答。两者需要不同的处理。用 `run.row_for(case_id).metrics[key]` 读取单项指标：`status` 表示是否完成评分，`value` 是得到的分数，出错时 `error` 保留诊断信息。汇总里的 `mean` 按有效分数计算，`coverage` 以全部题目为分母。
 
-```python
-from tallyjudge import Dataset, Evaluator, create_metric
-
-cases = Dataset.from_records([
-    {"case_id": "correct", "response": "R7", "reference": "R7"},
-    {"case_id": "wrong",   "response": "R3", "reference": "R7"},
-    {"case_id": "missing", "reference": "R7"},
-])
-metric = create_metric("metric.text.exact_match")
-run = Evaluator([metric]).run(cases)
-key = metric.spec.id
-
-for row in run.rows:
-    score = row.metrics[key]
-    print(row.case_id, score.status, score.value)
-
-summary = run.summary[key]
-print(summary["valid_count"], summary["mean"], round(summary["coverage"], 3))
-```
-
-```text
-correct success 1.0
-wrong success 0.0
-missing error None
-2 0.5 0.667
-```
-
-第二条的 `success` 表示指标成功完成了评分，`0.0` 表示政策编号答错。第三条没有 `response`，可以从 `run.row_for("missing").metrics[key].error.field` 定位缺失字段。均值 `0.5` 来自两条取得分数的记录，覆盖率 `2/3` 则以全部三条为分母。比较两个系统时，同时查看两者成功评分的是哪些 `case_id`。
-
-用 `@experiment` 运行时，`row.task` 还会记录被测应用的执行状态和输出。排查低分可以先看应用实际返回了什么，再看 `row.metrics[key]` 的 `value`、`reason` 或 `details`。需要跨次比较时，用相同的 `case_id` 保留题目身份。[保存和比较评测结果](/evaluate/runs/results)
+用 `@experiment` 运行时，`row.task` 还会记录被测应用的执行状态和输出。排查低分可以先看应用实际返回了什么，再看指标给出的 `value`、`reason` 或 `details`。需要跨次比较时，用相同的 `case_id` 保留题目身份。[保存和比较评测结果](/evaluate/runs/results)

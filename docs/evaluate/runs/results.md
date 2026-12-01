@@ -3,7 +3,7 @@ title: 保存与比较结果
 description: 读回一次评测，按题比较两版应用的分数和输出，定位变差的答案。
 ---
 
-图书馆应用更新之后，怎样找出原先答对、现在答错的题？给两版应用使用相同的题集和裁判，把结果写入本地，再按 `case_id` 配对。下面的两版应用只在借期回答上有差别，整个示例可离线运行。
+前置条件：按[安装页](/evaluate/installation)安装当前仓库版本。要找出新版图书馆应用答错了哪些原先答对的题，可以对同一数据集使用相同的指标，把两次结果写入本地，再按 `case_id` 配对。下面的两版应用只在借期回答上有差别，整个示例可离线运行。
 
 ## 保存两次实验，找到退步的那道题
 
@@ -47,7 +47,15 @@ for row in report.rows:
               row.right_task.output["response"], delta)
 ```
 
-应看到 `completed 0.5 1.0`，两题都有有效分数，新版答对一题。第二行是 `2 0 1 1`，表示两题配对成功，新版零胜、一平、一负。最后一行 `loans 14天 7天 -1.0` 指出哪道题退步，并保留了两次回答供复核。
+标准输出：
+
+```text
+completed 0.5 1.0
+2 0 1 1
+loans 14天 7天 -1.0
+```
+
+两条样本都有有效分数，新版答对一条。第二行表示两题配对成功，新版零胜、一平、一负。最后一行给出了分数下降的样本 ID、两次回答和分差。
 
 ## 读懂一次运行
 
@@ -58,7 +66,7 @@ for row in report.rows:
 | 一道题的实际回答与评分 | `new.row_for("loans").task.output` 和 `new.row_for("loans").metrics[key]`。先看评分的 `status`，再读 `value`。 |
 | 按专题排查 | 对保留了输入的结果，用 `create_analyzer("analyzer.summary.by_field", field="topic").analyze([new])["runs"][0]["groups"]` 取得各组的覆盖率和均值。 |
 
-已经拿到的运行结果也可用 `result.save(backend=store)` 保存。记下 `run_id`，另一个进程只要打开同一个存储目录就能读回。`include_inputs=False` 可省略原始题集，应用返回的 `task.output` 仍会保存。要按题集中的专题或语言分组，请保留原始输入。
+已经拿到的运行结果也可用 `result.save(backend=store)` 保存。记下 `run_id`，另一个进程只要打开同一个存储目录就能读回。`include_inputs=False` 可省略原始样本，应用返回的 `task.output` 仍会保存。要按专题或语言分组，请保留原始输入。覆盖率分母、各类失败和跳过样本的处理见[结果与状态码](/evaluate/reference/status)。
 
 ## 选择比较方式
 
