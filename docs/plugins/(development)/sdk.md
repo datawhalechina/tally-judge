@@ -1,9 +1,9 @@
 ---
-title: 插件开发与 SDK 契约
-sidebar:
-  label: SDK 与扩展接口
+title: SDK 契约与扩展种类
 description: 选择扩展种类，了解 TallyJudge SDK 的接口边界、版本和插件发现方式。
 ---
+
+> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk`。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 给团队加一个评分公式时，可以先写一个 Python 类，直接交给 `Evaluator`。需要在多个项目间复用，或希望用户按 ID 从命令行调用时，再把它打成带插件入口的包。仓库里的[答案长度比示例](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)包含这两种用法需要的全部文件。
 
@@ -30,6 +30,20 @@ description: 选择扩展种类，了解 TallyJudge SDK 的接口边界、版本
 | `importer` | 把其他框架的数据转成文档、轨迹或样本记录 | `Importer`，声明 `produces="documents"`、`"trace"` 或 `"records"` |
 | `runner` | 用一行输入调用被测应用，返回它产生的字段 | `Runner` |
 | `analyzer` | 读取一次或多次运行结果，产出报告 | `Analyzer` |
+
+指标和模型各有一页开发指南。其余种类目前没有单独的指南，实现时对照上表的契约、[内置插件清单](/evaluate/reference/plugins)里同类插件的参数，以及 `tallyjudge/plugins/` 下对应的内置实现。
+
+## 声明依赖
+
+`Plugin(种类, dependencies={参数名: 依赖种类})` 声明构造函数需要调用方注入的对象，`optional_dependencies` 用同样的写法声明可以省略的对象。依赖种类只有三种取值。
+
+| 依赖种类 | 调用方传入什么 | 惯用的参数名 |
+| --- | --- | --- |
+| `"language_model"` | 实现了 `agenerate` 的语言模型。 | `llm` |
+| `"embedding_model"` | 实现了 `aembed_texts` 的嵌入模型。 | `embeddings` |
+| `"client"` | 供应商 SDK 的客户端，由调用方创建和关闭。 | `client` |
+
+按 ID 创建插件时，必需的依赖没有传入会抛出 `PluginError`。在 Suite 中，`llm = "judge"` 这样的字段把依赖指向 `[models.judge]`。
 
 ## 稳定的导入入口
 

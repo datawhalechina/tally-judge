@@ -3,48 +3,50 @@ title: 内置指标速查
 description: 对照每项指标的输入、参数、调用量、分数方向和无分数条件，用单条样本验证计分方式。
 ---
 
+> **适用版本**　按源码版编写。“指标一览”的最后一列标出发行版 0.1.0 是否包含该指标。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
+
 ## 指标一览
 
-`llm` 是裁判语言模型，`embeddings` 是嵌入模型。标注 `text-distance` 或 `table-comparison` 的指标在本地计算，需要安装同名可选依赖。下表中 ↑ 表示越高越好，↓ 表示越低越好。[安装与可选依赖](/evaluate/installation) · [按数据选择 RAG 指标](/evaluate/rag/metrics)
+`llm` 是裁判语言模型，`embeddings` 是嵌入模型。标注 `text-distance` 或 `table-comparison` 的指标在本地计算，需要安装同名可选依赖。下表中 ↑ 表示越高越好，↓ 表示越低越好。最后一列为“无”的指标只有源码版提供。安装方法见[安装与可选依赖](/evaluate/installation)，选型思路见[按数据选择 RAG 指标](/evaluate/rag/metrics)。
 
-| 指标 ID | 模型或本地依赖 | 输出 | 方向 |
-| --- | --- | --- | --- |
-| [`metric.retrieval.id_context_precision`](#metricretrievalid_context_precision) | 无 | 0～1 | ↑ |
-| [`metric.retrieval.id_context_recall`](#metricretrievalid_context_recall) | 无 | 0～1 | ↑ |
-| [`metric.retrieval.text_context_precision`](#metricretrievaltext_context_precision) | text-distance | 0～1 | ↑ |
-| [`metric.retrieval.text_context_recall`](#metricretrievaltext_context_recall) | text-distance | 0～1 | ↑ |
-| [`metric.rag.context_precision_with_reference`](#metricragcontext_precision_with_reference) | llm | 0～1 | ↑ |
-| [`metric.rag.context_precision_without_reference`](#metricragcontext_precision_without_reference) | llm | 0～1 | ↑ |
-| [`metric.rag.context_recall`](#metricragcontext_recall) | llm | 0～1 | ↑ |
-| [`metric.rag.context_entity_recall`](#metricragcontext_entity_recall) | llm | 0～1 | ↑ |
-| [`metric.rag.context_relevance`](#metricragcontext_relevance) | llm | 0～1 | ↑ |
-| [`metric.rag.faithfulness`](#metricragfaithfulness) | llm | 0～1 | ↑ |
-| [`metric.rag.response_groundedness`](#metricragresponse_groundedness) | llm | 0～1 | ↑ |
-| [`metric.rag.answer_relevance`](#metricraganswer_relevance) | llm + embeddings | −1～1 | ↑ |
-| [`metric.rag.answer_accuracy`](#metricraganswer_accuracy) | llm | 0～1 | ↑ |
-| [`metric.rag.factual_correctness`](#metricragfactual_correctness) | llm | 0～1 | ↑ |
-| [`metric.rag.answer_correctness`](#metricraganswer_correctness) | llm + 可选 embeddings | 默认 −0.25～1 | ↑ |
-| [`metric.rag.noise_sensitivity`](#metricragnoise_sensitivity) | llm | 0～1 | ↓ |
-| [`metric.text.exact_match`](#metrictextexact_match) | 无 | 0 或 1 | ↑ |
-| [`metric.text.string_presence`](#metrictextstring_presence) | 无 | 0 或 1 | ↑ |
-| [`metric.text.string_similarity`](#metrictextstring_similarity) | text-distance | 0～1 | ↑ |
-| [`metric.text.semantic_similarity`](#metrictextsemantic_similarity) | embeddings | −1～1 或 0/1 | ↑ |
-| [`metric.sql.semantic_equivalence`](#metricsqlsemantic_equivalence) | llm | 0 或 1 | ↑ |
-| [`metric.data.table_comparison`](#metricdatatable_comparison) | table-comparison | 0～1 | ↑ |
-| [`metric.custom.numeric`](#metriccustomnumeric) | llm | 默认 0～1 | 由评分标准决定 |
-| [`metric.custom.categorical`](#metriccustomcategorical) | llm | 类别标签 | 按标签统计 |
-| [`metric.custom.rubric_without_reference`](#metriccustomrubric_without_reference) | llm | 1～5 级 | ↑ |
-| [`metric.custom.rubric_with_reference`](#metriccustomrubric_with_reference) | llm | 1～5 级 | ↑ |
-| [`metric.custom.instance_rubric`](#metriccustominstance_rubric) | llm | 1～5 级 | ↑ |
-| [`metric.workflow.tool_sequence`](#metricworkflowtool_sequence) | 无 | 0 或 1 | ↑ |
-| [`metric.workflow.tool_recall`](#metricworkflowtool_recall) | 无 | 0～1 | ↑ |
-| [`metric.workflow.tool_precision`](#metricworkflowtool_precision) | 无 | 0～1 | ↑ |
-| [`metric.workflow.tool_arguments`](#metricworkflowtool_arguments) | 无 | 0～1 | ↑ |
-| [`metric.workflow.step_efficiency`](#metricworkflowstep_efficiency) | 无 | 0～1 | ↑ |
-| [`metric.workflow.forbidden_tools`](#metricworkflowforbidden_tools) | 无 | 合规标签 | compliant 为合规 |
-| [`metric.workflow.final_state`](#metricworkflowfinal_state) | 无 | 0～1 | ↑ |
-| [`metric.workflow.goal_completion`](#metricworkflowgoal_completion) | llm | 0 或 1 | ↑ |
-| [`metric.conversation.criteria`](#metricconversationcriteria) | llm | 0 或 1 | ↑ |
+| 指标 ID | 模型或本地依赖 | 输出 | 方向 | 发行版 0.1.0 |
+| --- | --- | --- | --- | --- |
+| [`metric.retrieval.id_context_precision`](#metricretrievalid_context_precision) | 无 | 0～1 | ↑ | 有 |
+| [`metric.retrieval.id_context_recall`](#metricretrievalid_context_recall) | 无 | 0～1 | ↑ | 有 |
+| [`metric.retrieval.text_context_precision`](#metricretrievaltext_context_precision) | text-distance | 0～1 | ↑ | 有 |
+| [`metric.retrieval.text_context_recall`](#metricretrievaltext_context_recall) | text-distance | 0～1 | ↑ | 有 |
+| [`metric.rag.context_precision_with_reference`](#metricragcontext_precision_with_reference) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.context_precision_without_reference`](#metricragcontext_precision_without_reference) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.context_recall`](#metricragcontext_recall) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.context_entity_recall`](#metricragcontext_entity_recall) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.context_relevance`](#metricragcontext_relevance) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.faithfulness`](#metricragfaithfulness) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.response_groundedness`](#metricragresponse_groundedness) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.answer_relevance`](#metricraganswer_relevance) | llm + embeddings | −1～1 | ↑ | 有 |
+| [`metric.rag.answer_accuracy`](#metricraganswer_accuracy) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.factual_correctness`](#metricragfactual_correctness) | llm | 0～1 | ↑ | 有 |
+| [`metric.rag.answer_correctness`](#metricraganswer_correctness) | llm + 可选 embeddings | 默认 −0.25～1 | ↑ | 有 |
+| [`metric.rag.noise_sensitivity`](#metricragnoise_sensitivity) | llm | 0～1 | ↓ | 有 |
+| [`metric.text.exact_match`](#metrictextexact_match) | 无 | 0 或 1 | ↑ | 有 |
+| [`metric.text.string_presence`](#metrictextstring_presence) | 无 | 0 或 1 | ↑ | 有 |
+| [`metric.text.string_similarity`](#metrictextstring_similarity) | text-distance | 0～1 | ↑ | 有 |
+| [`metric.text.semantic_similarity`](#metrictextsemantic_similarity) | embeddings | −1～1 或 0/1 | ↑ | 有 |
+| [`metric.sql.semantic_equivalence`](#metricsqlsemantic_equivalence) | llm | 0 或 1 | ↑ | 无 |
+| [`metric.data.table_comparison`](#metricdatatable_comparison) | table-comparison | 0～1 | ↑ | 无 |
+| [`metric.custom.numeric`](#metriccustomnumeric) | llm | 默认 0～1 | 由评分标准决定 | 有 |
+| [`metric.custom.categorical`](#metriccustomcategorical) | llm | 类别标签 | 按标签统计 | 有 |
+| [`metric.custom.rubric_without_reference`](#metriccustomrubric_without_reference) | llm | 1～5 级 | ↑ | 有 |
+| [`metric.custom.rubric_with_reference`](#metriccustomrubric_with_reference) | llm | 1～5 级 | ↑ | 有 |
+| [`metric.custom.instance_rubric`](#metriccustominstance_rubric) | llm | 1～5 级 | ↑ | 有 |
+| [`metric.workflow.tool_sequence`](#metricworkflowtool_sequence) | 无 | 0 或 1 | ↑ | 有 |
+| [`metric.workflow.tool_recall`](#metricworkflowtool_recall) | 无 | 0～1 | ↑ | 无 |
+| [`metric.workflow.tool_precision`](#metricworkflowtool_precision) | 无 | 0～1 | ↑ | 无 |
+| [`metric.workflow.tool_arguments`](#metricworkflowtool_arguments) | 无 | 0～1 | ↑ | 无 |
+| [`metric.workflow.step_efficiency`](#metricworkflowstep_efficiency) | 无 | 0～1 | ↑ | 无 |
+| [`metric.workflow.forbidden_tools`](#metricworkflowforbidden_tools) | 无 | 合规标签 | compliant 为合规 | 无 |
+| [`metric.workflow.final_state`](#metricworkflowfinal_state) | 无 | 0～1 | ↑ | 无 |
+| [`metric.workflow.goal_completion`](#metricworkflowgoal_completion) | llm | 0 或 1 | ↑ | 无 |
+| [`metric.conversation.criteria`](#metricconversationcriteria) | llm | 0 或 1 | ↑ | 无 |
 
 ## 单条样本的调用方法
 
@@ -89,7 +91,7 @@ agent = {
 }
 ```
 
-本地示例只需上面的函数。模型示例中的 `judge`、`embeddings` 分别是语言模型与嵌入模型对象。在同一个异步会话中，安装 `openai` 可选依赖，设置 `OPENAI_API_KEY` 及要使用的 `JUDGE_MODEL`、`EMBEDDING_MODEL` 后，可按需创建其中一个或两个对象。会话结束时执行 `await client.close()`。
+本地示例只需上面的函数，其中标注 `text-distance` 或 `table-comparison` 的指标还要先装同名扩展。模型示例中的 `judge`、`embeddings` 分别是语言模型与嵌入模型对象。在同一个异步会话中，安装 `openai` 可选依赖，设置 `OPENAI_API_KEY` 及要使用的 `JUDGE_MODEL`、`EMBEDDING_MODEL` 后，可按需创建其中一个或两个对象。会话结束时执行 `await client.close()`。
 
 ```python
 import os
@@ -111,10 +113,10 @@ embeddings = create_embedding_model(
 
 ## 估算请求与解读失败
 
-- 每个条目的调用量按单条有效样本、评分缓存未命中、首次返回有效结构计数。`k` 是该样本的检索文本块数。比如 3 块文本评忠实度、有参考排序精度和上下文召回，通常产生 `2 + 3 + 1 = 6` 次生成请求。按模型的输入和输出 token 单价估算费用，不能仅用请求数换算金额。
-- OpenAI 兼容聊天适配器默认省略 `temperature` 和 `top_p`，由服务端决定采样参数。可显式设置其中一项。默认每次请求超时为 60 秒（`request_timeout`），SDK 的传输重试被禁用。限流等请求失败会记为 `model_error`。返回内容无法按 JSON 或 schema 解析时，`structured_retries=1` 允许再生成一次，用尽后为 `model_output_error`。双提示指标的等级重试另计。
-- `Evaluator` 的评分缓存默认为 `None`。显式提供评分缓存后，命中时复用该项评分。`ExecutionConfig.max_concurrency` 限制同时执行的评测步骤。部分指标还会在单条样本内并发请求。查看单项评分结果的 `usage.generation` 和 `usage.embedding` 可核对请求记录。[裁判提示词与调用量](/evaluate/reference/judge-prompts)
-- 下文列出算法产生 `undefined` 的条件。缺字段、类型错误或模型调用失败由评测器记录为其他状态。模型例子用“若”标明假设的判定，用于核算分数。实际判定受模型和输入影响。[结果与状态码](/evaluate/reference/status) · [样本字段约定](/evaluate/reference/fields)
+- 每个条目的调用量按单条有效样本、评分缓存未命中、首次返回有效结构计数。`k` 是该样本的检索文本块数。比如 3 块文本评忠实度、有参考排序精确率和上下文召回，通常产生 `2 + 3 + 1 = 6` 次生成请求。按模型的输入和输出 token 单价估算费用，不能仅用请求数换算金额。
+- 适配器的全部参数列在[内置插件清单](/evaluate/reference/plugins#openai-兼容适配器的参数)，这里只说影响请求量的几项。OpenAI 兼容聊天适配器默认省略 `temperature` 和 `top_p`，由服务端决定采样参数。可显式设置其中一项。默认每次请求超时为 60 秒（`request_timeout`），SDK 的传输重试被禁用。限流等请求失败会记为 `model_error`，补跑方法见[复用分数与补跑失败的题](/evaluate/runs/cache-and-retry)。返回内容无法按 JSON 或 schema 解析时，`structured_retries=1` 允许再生成一次，用尽后为 `model_output_error`。双提示指标的等级重试另计。
+- `Evaluator` 的评分缓存默认为 `None`。用 `create_cache_backend` 创建并传给 `cache` 参数后，命中时复用该项评分。`ExecutionConfig.max_concurrency` 限制同时执行的评测步骤。部分指标还会在单条样本内并发请求。查看单项评分结果的 `usage.generation` 和 `usage.embedding` 可核对请求记录。各指标的请求次数见[裁判提示词与调用量](/evaluate/reference/judge-prompts)。
+- 下文列出算法产生 `undefined` 的条件。缺字段、类型错误或模型调用失败由评测器记录为其他状态。模型例子用“若”标明假设的判定，用于核算分数。实际判定受模型和输入影响。见[结果与状态码](/evaluate/reference/status)和[样本字段约定](/evaluate/reference/fields)。
 
 ## 检索命中与排序
 
@@ -160,7 +162,7 @@ await score(
 
 ### metric.retrieval.text_context_precision
 
-按检索顺序逐块匹配参考证据文本，对每个命中位置的前缀精度取平均。无命中得 0。
+按检索顺序逐块匹配参考证据文本，对每个命中位置的前缀精确率取平均。无命中得 0。
 
 **输入字段**　`retrieved_contexts`、`reference_contexts`。
 
@@ -206,7 +208,7 @@ await score(
 
 ### metric.rag.context_precision_with_reference
 
-裁判逐块判断检索文本对参考答案是否有用，对各命中位置的前缀精度取平均。
+裁判逐块判断检索文本对参考答案是否有用，对各命中位置的前缀精确率取平均。
 
 **输入字段**　`user_input`、`reference`、`retrieved_contexts`。
 
@@ -225,7 +227,7 @@ await score("metric.rag.context_precision_with_reference", rag, llm=judge)
 
 ### metric.rag.context_precision_without_reference
 
-裁判逐块判断检索文本能否帮助给出实际回答，对各命中位置的前缀精度取平均。
+裁判逐块判断检索文本能否帮助给出实际回答，对各命中位置的前缀精确率取平均。
 
 **输入字段**　`user_input`、`response`、`retrieved_contexts`。
 
@@ -309,7 +311,7 @@ await score("metric.rag.context_relevance", rag, llm=judge)
 
 | 创建参数 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `revision` | str | `"2"` | `"2"` 按陈述原文及重复次序匹配，`"1"` 用于复跑旧计分规则。 |
+| `revision` | str | `"2"` | `"2"` 按陈述原文及重复次序匹配，`"1"` 用于复跑旧计分规则。发行版 0.1.0 没有这个参数，固定按修订 1 计分。 |
 
 **每样本调用**　正常 2 次，无陈述时 1 次。
 
@@ -379,7 +381,7 @@ await score("metric.rag.answer_accuracy", rag, llm=judge)
 
 ### metric.rag.factual_correctness
 
-精度检查回答的事实能否得到参考答案支持，召回检查参考事实是否被回答覆盖。默认 F1 结合两个方向。每个方向的分母为返回判定数加 `1e-8`，最终得分保留两位小数。
+精确率检查回答的事实能否得到参考答案支持，召回检查参考事实是否被回答覆盖。默认 F1 结合两个方向。每个方向的分母为返回判定数加 `1e-8`，最终得分保留两位小数。
 
 **输入字段**　`response`、`reference`。
 
@@ -428,7 +430,7 @@ await score("metric.rag.answer_correctness", rag, llm=judge, weights=[1.0, 0.0])
 | 创建参数 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `mode` | str | `"relevant"` | `relevant` 统计相关块支持的错误。`irrelevant` 仅统计无关块独自支持的错误。 |
-| `revision` | str | `"2"` | `"2"` 按陈述原文及重复次序匹配，`"1"` 用于复跑旧计分规则。 |
+| `revision` | str | `"2"` | `"2"` 按陈述原文及重复次序匹配，`"1"` 用于复跑旧计分规则。发行版 0.1.0 没有这个参数，固定按修订 1 计分。 |
 
 **每样本调用**　一般 `2k + 3` 次。拆分两侧陈述，每块分别核对两侧陈述，最后用参考答案核对回答。空陈述时提前结束。
 
@@ -543,7 +545,7 @@ await score(
 
 ### metric.data.table_comparison
 
-比较两份带表头的 CSV。按行模式根据位置对齐，在共同列上统计匹配行。按列模式统计已对齐行中没有差异的共同列。精度的分母取实际行数或列数，召回取参考行数或列数。
+比较两份带表头的 CSV。按行模式根据位置对齐，在共同列上统计匹配行。按列模式统计已对齐行中没有差异的共同列。精确率的分母取实际行数或列数，召回取参考行数或列数。
 
 **输入字段**　`response`、`reference`。
 
@@ -556,7 +558,9 @@ await score(
 
 **输出**　0～1。CSV 解析失败时为 `invalid_csv`。只有表头时，按行计分得 0。
 
-> **共同列和行序会影响验收。** 行模式沿用 Ragas 的共同列规则。两表没有任何同名列时，只要行数相同，行 F1 也可能为 1。先检查列名，再比较数值。任务允许任意行序时，请先用相同规则排序两份 CSV。
+:::warning[共同列和行序会影响验收]
+行模式沿用 Ragas 的共同列规则。两表没有任何同名列时，只要行数相同，行 F1 也可能为 1。先检查列名，再比较数值。任务允许任意行序时，请先用相同规则排序两份 CSV。
+:::
 
 ```python
 await score(

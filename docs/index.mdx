@@ -1,6 +1,6 @@
 ---
 title: TallyJudge 文档
-description: 浏览评测、插件与可视化文档导航，按手头的数据选择 TallyJudge 教程。
+description: 浏览评测与插件文档，按手头的数据选择 TallyJudge 教程。
 mode: custom
 ---
 
@@ -10,7 +10,7 @@ mode: custom
 
 # TallyJudge 文档
 
-TallyJudge 是 Datawhale 维护的 Python 评测库，支持在命令行复跑实验。你可以给已有回答打分，也可以在同一批样本上比较两版应用的表现。项目处于 Alpha 阶段，本文档对应源码主线。
+TallyJudge 是 Datawhale 维护的 Python 评测库，用来评测 RAG、Agent 和 Text2SQL 应用，支持在命令行复跑实验。你可以给已有回答打分，也可以在同一批样本上比较两版应用的表现。项目处于 Alpha 阶段。本文档按源码主线编写，PyPI 上的发行版 0.1.0 只包含其中一部分，[两者的差别](/evaluate/installation#发行版与源码版的差别)列在安装页。
 
 <div class="tj-start">
 
@@ -37,13 +37,13 @@ TallyJudge 是 Datawhale 维护的 Python 评测库，支持在命令行复跑�
 | 已有的数据 | 从这里开始 |
 | --- | --- |
 | 问题、回答和检索文本 | [检查回答是否有依据](/evaluate/rag/quickstart)。有参考答案时，还可以检查检索排序和证据覆盖情况。 |
-| 检索结果和人工标注 | [在本地计算检索精度与召回率](/evaluate/rag/metrics)。有片段 ID 时按 ID 匹配，只有文本时按字符串相似度匹配。 |
+| 检索结果和人工标注 | [在本地计算检索精确率与召回率](/evaluate/rag/metrics)。有片段 ID 时按 ID 匹配，只有文本时按字符串相似度匹配。 |
 | 知识库文档 | [从知识库生成评测样本](/evaluate/rag/workflow)，再让自己的应用逐题作答。 |
 | Agent 工具日志和业务状态 | [用退款任务评测 Agent](/evaluate/agent)，分别核对工具调用和订单的最终状态。 |
 | SQL 查询或查询结果表 | [评测 Text2SQL](/evaluate/text2sql)，判断两条 SQL 的含义，或比较它们在同一份数据上的结果。 |
 
 ## 常用参考
 
-[样本字段与示例](/evaluate/reference/fields) · [内置指标速查](/evaluate/reference/metrics) · [结果与状态码](/evaluate/reference/status) · [插件 SDK](/plugins/sdk)
+[样本字段与示例](/evaluate/reference/fields) · [内置指标速查](/evaluate/reference/metrics) · [内置插件清单](/evaluate/reference/plugins) · [结果与状态码](/evaluate/reference/status) · [常见问题排查](/evaluate/troubleshooting) · [插件 SDK](/plugins/sdk)
 
 </div>

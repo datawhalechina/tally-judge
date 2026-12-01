@@ -3,7 +3,9 @@ title: 用配置文件复跑评测
 description: 在 JSONL 中保存已有回答，用 TOML 固定指标、列映射和版本，再从命令行或 Python 运行。
 ---
 
-前置条件：按[安装页](/evaluate/installation)安装当前仓库版本，激活 Python 环境。要让同事对同一批回答复算分数，可交给他两份文件：`samples.jsonl` 放样本，`suite.toml` 记录评测配置。前半程只使用本地字符串指标，无需密钥。
+> **适用版本**　仅源码版。发行版 0.1.0 没有 `Suite` 和 `suite` 命令。需要先[安装源码版](/evaluate/installation#从源码运行)。
+
+要让同事对同一批回答复算分数，可交给他两份文件：`samples.jsonl` 放样本，`suite.toml` 记录评测配置。前半程只使用本地字符串指标，无需密钥。
 
 ## 准备两份文件
 

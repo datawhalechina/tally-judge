@@ -3,9 +3,11 @@ title: 从日志核对工具参数
 description: 把逐步记录的 JSONL 日志导入为 Agent 轨迹，对同一笔退款分别核对工具名称与订单号。
 ---
 
+> **适用版本**　仅源码版。发行版 0.1.0 没有导入器和工具参数指标。需要先[安装源码版](/evaluate/installation#从源码运行)。
+
 用户要退的是订单 42。Agent 调用了查询和退款两个工具，两次都执行成功。如果它把退款发到了订单 24，只核对工具名称就会漏掉这个错误。
 
-以下示例使用[源码版基础包](/evaluate/installation)，可以在本地导入日志并评分。
+以下示例只需源码版的基础安装，在本地导入日志并评分。
 
 ## 导入一次运行的日志
 
@@ -13,7 +15,7 @@ description: 把逐步记录的 JSONL 日志导入为 Agent 轨迹，对同一�
 
 ```jsonl
 {"step_id":"1","kind":"tool","name":"lookup_order","status":"success","arguments":{"order_id":"42"}}
-{"step_id":"2","kind":"tool","name":"create_refund","status":"success","arguments":{"order_id":"24"}}
+{"step_id":"2","kind":"tool","name":"submit_refund","status":"success","arguments":{"order_id":"24"}}
 ```
 
 ## 对照这笔订单应有的调用
@@ -27,10 +29,10 @@ trace = create_importer("importer.jsonl.trace").convert("refund-42.jsonl")
 sample = {
     "case_id": trace.run_id,
     "trace": trace.model_dump(mode="json"),
-    "expected_tools": ["lookup_order", "create_refund"],
+    "expected_tools": ["lookup_order", "submit_refund"],
     "expected_calls": [
         {"name": "lookup_order", "arguments": {"order_id": "42"}},
-        {"name": "create_refund", "arguments": {"order_id": "42"}},
+        {"name": "submit_refund", "arguments": {"order_id": "42"}},
     ],
 }
 recall = create_metric("metric.workflow.tool_recall")
@@ -39,7 +41,7 @@ run = Evaluator([recall, arguments]).run(Dataset.from_records([sample]))
 scores = run.row_for("refund-42").metrics
 print(scores[recall.spec.id].value)         # 1.0
 print(scores[arguments.spec.id].value)      # 0.5
-print(scores[arguments.spec.id].details)    # {'unmatched': ['create_refund']}
+print(scores[arguments.spec.id].details)    # {'unmatched': ['submit_refund']}
 ```
 
 两个期望工具都成功调用过，所以工具召回率是 1。两次调用里只有查询的工具名和参数同时匹配，所以参数得分是 ½。重复的期望调用需要分别匹配。如果已记录的成功工具调用缺少参数，参数指标返回 `undefined`，原因码为 `arguments_not_recorded`。把未采集的参数补成空字典会改变这条日志的含义。
@@ -73,4 +75,4 @@ with open("dify-turn.jsonl", encoding="utf-8") as stream:
     trace = create_importer("importer.dify.trace").convert(map(json.loads, stream))
 ```
 
-Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，工具状态会保留为 `incomplete`；要求完整轨迹的指标在该题返回 `undefined`。若要判定退款是否真的入账，可以单独对照业务系统记录的[最终状态](/evaluate/agent)。[样本字段约定](/evaluate/reference/fields)
+Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，工具状态会保留为 `incomplete`；要求完整轨迹的指标在该题返回 `undefined`。若要判定退款是否真的入账，可以单独对照业务系统记录的[最终状态](/evaluate/agent)。字段结构见[样本字段约定](/evaluate/reference/fields)。

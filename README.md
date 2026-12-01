@@ -11,14 +11,14 @@ TallyJudge 是一个评测 LLM 应用的 Python 库。它提供一个依赖很�
 
 ## 安装
 
-首次使用可从[安装与版本选择](docs/evaluate/installation.md)和[第一个离线示例](docs/evaluate/quickstart.md)开始。本文档覆盖源码主线；CLI 配置复跑、Text2SQL 和 Dify 等功能需要对应的源码版本。
+首次使用可从[安装与版本选择](docs/evaluate/installation.mdx)和[第一个离线示例](docs/evaluate/quickstart.mdx)开始。本文档覆盖源码主线；CLI 配置复跑、Text2SQL 和 Dify 等功能需要对应的源码版本。
 在使用 Python 3.12 或更高版本的 uv 项目中，从 PyPI 添加 TallyJudge。
 
 ```bash
 uv add tallyjudge
 ```
 
-默认安装可以运行精确匹配、字符串包含、文档 ID 检索精度与召回，以及自定义函数指标。按文本距离匹配时，运行 `uv add "tallyjudge[text-distance]"` 安装 RapidFuzz。使用 OpenAI Python SDK 接入裁判时，运行 `uv add "tallyjudge[openai]"`。同时使用两者时，运行 `uv add "tallyjudge[openai,text-distance]"`。
+默认安装可以运行精确匹配、字符串包含、文档 ID 检索精确率与召回，以及自定义函数指标。按文本距离匹配时，运行 `uv add "tallyjudge[text-distance]"` 安装 RapidFuzz。使用 OpenAI Python SDK 接入裁判时，运行 `uv add "tallyjudge[openai]"`。同时使用两者时，运行 `uv add "tallyjudge[openai,text-distance]"`。
 
 ## 可运行的 RAG 示例
 
@@ -28,10 +28,10 @@ uv add tallyjudge
 |---|---|---|
 | 问题、标准答案、系统回答和召回块 | [用 OpenAI 给 RAG 评分](examples/rag_openai_judge.py) | 回答把运费承担方说反了。分别看回答有多少陈述得到证据支持、相关块排得是否靠前、召回块覆盖了多少参考答案。 |
 | 问题、标准答案和召回块，尚无系统回答 | [先作答再评分](examples/rag_answer_then_score.py) | 模型只根据问题和召回块作答，再由裁判对照标准答案评估回答准确性。 |
-| 检索返回的块 ID 和人工标注的相关块 ID | [本地评估检索](examples/rag_retrieval_ids.py) | 对比“多召回了一块”和“漏召回了一块”对精度、召回率的影响。运行 `uv run examples/rag_retrieval_ids.py` 即可，无需密钥。 |
+| 检索返回的块 ID 和人工标注的相关块 ID | [本地评估检索](examples/rag_retrieval_ids.py) | 对比“多召回了一块”和“漏召回了一块”对精确率、召回率的影响。运行 `uv run examples/rag_retrieval_ids.py` 即可，无需密钥。 |
 | 只有知识库切片 | [从切片生成题集](examples/rag_generate_testset.py) | 从两段材料生成最多两道题，查看参考答案和对应证据。 |
 
-运行 OpenAI 示例前，在终端设置 `OPENAI_API_KEY` 和 `JUDGE_MODEL`。使用兼容服务时再设置 `OPENAI_BASE_URL`。[命令和完整示例](docs/evaluate/rag/quickstart.md)
+运行 OpenAI 示例前，在终端设置 `OPENAI_API_KEY` 和 `JUDGE_MODEL`。使用兼容服务时再设置 `OPENAI_BASE_URL`。[命令和完整示例](docs/evaluate/rag/quickstart.mdx)
 
 ## 用参考答案给一批回答评分
 
@@ -233,8 +233,8 @@ async def make_mixed_set(graph: EvidenceGraph, judge: LanguageModel):
 | `metric.text.string_presence` | `response`、`reference` | 回答中包含参考文本得 1 分，否则得 0 分。 |
 | `metric.rag.faithfulness` | `user_input`、`response`、`retrieved_contexts` | 用裁判模型计算有检索依据的陈述占比。检索资料按段落传入字符串列表。 |
 | `metric.rag.answer_relevance` | `user_input`、`response` | 裁判模型根据回答反推问题，再用嵌入模型衡量这些问题与原问题的相似度。 |
-| `metric.rag.context_precision_with_reference` | `user_input`、`reference`、`retrieved_contexts` | 裁判逐段判断检索结果对参考答案是否有用，按原排名计算平均精度。各段分批并发判断，`concurrency` 是每批的请求数，默认 4；设为 1 时逐段依次判断。 |
-| `metric.rag.context_precision_without_reference` | `user_input`、`response`、`retrieved_contexts` | 按系统回答判断每段是否有用。两种平均精度在所有段落都未命中时均无定义。 |
+| `metric.rag.context_precision_with_reference` | `user_input`、`reference`、`retrieved_contexts` | 裁判逐段判断检索结果对参考答案是否有用，按原排名计算平均精确率。各段分批并发判断，`concurrency` 是每批的请求数，默认 4；设为 1 时逐段依次判断。 |
+| `metric.rag.context_precision_without_reference` | `user_input`、`response`、`retrieved_contexts` | 按系统回答判断每段是否有用。两种平均精确率在所有段落都未命中时均无定义。 |
 | `metric.rag.context_recall` | `user_input`、`retrieved_contexts`、`reference` | 裁判一次读取全部检索段落，得分是参考答案的陈述中能由这些段落支持的比例。 |
 | `metric.rag.context_entity_recall` | `reference`、`retrieved_contexts` | 从参考答案与检索段落分别抽取实体，按原字符串去重，计算检索命中的参考实体比例。参考实体为空时无定义。 |
 | `metric.rag.factual_correctness` | `response`、`reference` | `precision` 核对回答中的陈述，`recall` 核对参考答案中的陈述。默认的 `f1` 核对两个方向，`beta` 调整召回的权重。 |
@@ -247,14 +247,14 @@ async def make_mixed_set(graph: EvidenceGraph, judge: LanguageModel):
 | `metric.text.string_similarity` | `response`、`reference` | 归一化字符串相似度，默认使用 Levenshtein，范围 0 至 1。 |
 | `metric.retrieval.id_context_precision` | `retrieved_context_ids`、`reference_context_ids` | 命中的不同文档数占检索文档数的比例，检索 ID 为空时无定义。无需模型。 |
 | `metric.retrieval.id_context_recall` | 同上 | 命中的不同文档数占参考文档数的比例，参考 ID 为空时无定义。整数和同值字符串 ID 视作同一份文档。 |
-| `metric.retrieval.text_context_precision` | `retrieved_contexts`、`reference_contexts` | 按返回顺序匹配段落，在命中位置计算平均精度。 |
+| `metric.retrieval.text_context_precision` | `retrieved_contexts`、`reference_contexts` | 按返回顺序匹配段落，在命中位置计算平均精确率。 |
 | `metric.retrieval.text_context_recall` | 同上 | 参考段落被命中的比例。参考列表为空时，结果标记为未定义。 |
 | `metric.custom.numeric` | `response` | 按 `criteria` 输出指定范围的数值，或从给定整数等级中投票。 |
 | `metric.custom.categorical` | `response` | 按 `criteria` 从 `labels` 中选择标签，汇总每个标签的次数。 |
 | `metric.custom.rubric_without_reference` | 通常传 `response`，可带问题和上下文 | 使用默认无参考量表或自定义规则，保留等级分和反馈。 |
 | `metric.custom.rubric_with_reference` | 通常传 `response`、`reference` | 使用默认有参考量表或自定义规则，保留等级分和反馈。 |
 | `metric.sql.semantic_equivalence` | `response`（候选 SQL）、`reference`（标准 SQL），可带 `reference_contexts`（表结构说明列表） | 裁判模型分别解释两条查询，语义等价得 1，否则得 0。 |
-| `metric.data.table_comparison` | `response`（实际结果 CSV）、`reference`（参考结果 CSV） | 在本地按行位置对齐，默认计算行 F1，也可比较列或改算精度、召回。在源码仓库运行 `uv sync --extra table-comparison` 启用。 |
+| `metric.data.table_comparison` | `response`（实际结果 CSV）、`reference`（参考结果 CSV） | 在本地按行位置对齐，默认计算行 F1，也可比较列或改算精确率、召回。在源码仓库运行 `uv sync --extra table-comparison` 启用。 |
 | `metric.workflow.tool_sequence` | `trace`、`expected_tools` | 按开始顺序比较实际成功的工具调用，保留失败及重试记录。 |
 | `metric.conversation.criteria` | `messages` | 裁判通读整段多轮对话，判断它是否满足 `criteria` 里写的标准，给出 1 或 0 和理由。 |
 | `metric.workflow.tool_recall` | `trace`、`expected_tools` | 期望的工具里，有多大比例至少成功调用过一次。明细列出没用到的工具。 |

@@ -3,6 +3,8 @@ title: 第一次本地评测
 description: 用三条客服记录计算完全匹配分数，区分答错、缺失输入和有效得分。
 ---
 
+> **适用版本**　发行版 0.1.0 与源码版均可。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
+
 客服系统要从退货政策中返回正确的条款编号。下面三条记录分别是答对、答错和缺少回答。用一个本地指标就能区分这三种情况，无需 API 密钥、网络服务或外部数据文件。
 
 ## 运行三条样本
@@ -30,7 +32,21 @@ print(f"valid_count={summary['valid_count']}, mean={summary['mean']}, "
       f"coverage={summary['coverage']:.1%}")
 ```
 
-在脚本所在目录运行 `python first_eval.py`。如果用 uv 安装，运行 `uv run python first_eval.py`。输出如下：
+在脚本所在目录运行：
+
+<CodeGroup>
+
+```bash pip
+python first_eval.py
+```
+
+```bash uv
+uv run python first_eval.py
+```
+
+</CodeGroup>
+
+输出如下：
 
 ```text
 correct success 1.0

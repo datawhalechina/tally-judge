@@ -3,31 +3,52 @@ title: 给第一条 RAG 回答评分
 description: 用真实回答和按检索顺序排列的文本评估 RAG，按有无参考答案选择裁判指标。
 ---
 
+> **适用版本**　发行版 0.1.0 与源码版均可。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
+
 顾客问“签收后多久可以申请无理由退货？寄回运费由谁承担？”检索器返回了两条正确规定，系统却回答“商家承担运费”。下面用这条记录分别检查回答有多少陈述得到支持、相关文本排在第几位，以及检索结果覆盖了哪些参考事实。
 
 ## 准备裁判模型
 
-这个示例会向你指定的 Chat Completions 服务发送问题、回答和检索文本。请准备支持 JSON 输出的模型、服务密钥和该服务提供的模型名。先在已激活的环境运行 `python -m pip install "tallyjudge[openai]"`。如果使用 uv 项目，运行 `uv add "tallyjudge[openai]"`。从源码运行的安装方法见[安装 TallyJudge](/evaluate/installation)。
+请准备支持 JSON 输出的模型、服务密钥和该服务提供的模型名。
+
+:::warning[数据会发送到模型服务]
+这个示例会把问题、回答和检索文本发给你指定的 Chat Completions 服务。评测含敏感内容的数据前，先确认这个服务可以接收它们。
+:::
+
+先安装 `openai` 扩展：
+
+<CodeGroup>
+
+```bash pip
+python -m pip install "tallyjudge[openai]"
+```
+
+```bash uv
+uv add "tallyjudge[openai]"
+```
+
+</CodeGroup>
+从源码运行的安装方法见[安装 TallyJudge](/evaluate/installation)。
 
 在运行示例的同一个终端中设置环境变量。把占位内容换成实际值。
 
-**macOS / Linux**
+<CodeGroup>
 
-```bash
+```bash macOS / Linux
 export OPENAI_API_KEY="你的服务密钥"
 export JUDGE_MODEL="你的裁判模型名"
 # 使用其他兼容服务时，设置它提供的 API 地址，例如：
 # export OPENAI_BASE_URL="http://localhost:8000/v1"
 ```
 
-**Windows PowerShell**
-
-```powershell
+```powershell Windows PowerShell
 $env:OPENAI_API_KEY = "你的服务密钥"
 $env:JUDGE_MODEL = "你的裁判模型名"
 # 使用其他兼容服务时，设置它提供的 API 地址，例如：
 # $env:OPENAI_BASE_URL = "http://localhost:8000/v1"
 ```
+
+</CodeGroup>
 
 ## 运行一条样本
 
@@ -84,7 +105,21 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-在脚本所在目录运行 `python rag_openai_judge.py`。使用 uv 项目时运行 `uv run python rag_openai_judge.py`。如果已经克隆 TallyJudge 仓库，也可直接在仓库根目录运行：
+在脚本所在目录运行：
+
+<CodeGroup>
+
+```bash pip
+python rag_openai_judge.py
+```
+
+```bash uv
+uv run python rag_openai_judge.py
+```
+
+</CodeGroup>
+
+如果已经克隆 TallyJudge 仓库，也可直接在仓库根目录运行：
 
 ```bash
 uv run --extra openai examples/rag_openai_judge.py
@@ -97,7 +132,7 @@ uv run --extra openai examples/rag_openai_judge.py
 | 指标 | 假设裁判这样判断 | 对应得分 |
 | --- | --- | --- |
 | 回答忠实度 `faithfulness` | 将系统回答拆成期限、运费承担方两条，只有期限得到检索文本支持。 | 1/2 = 0.5 |
-| 带参考答案的排序精度 `context_precision_with_reference` | 第一条客服时间无关，第 2、3 条分别支持参考答案中的一项规定。 | (1/2 + 2/3) / 2 ≈ 0.5833 |
+| 带参考答案的排序精确率 `context_precision_with_reference` | 第一条客服时间无关，第 2、3 条分别支持参考答案中的一项规定。 | (1/2 + 2/3) / 2 ≈ 0.5833 |
 | 参考事实召回率 `context_recall` | 参考答案中的两条规定都能在检索结果中找到。 | 2/2 = 1.0 |
 
 遇到这组判断，可以回看生成回答时交给模型的运费条款。检索已经找到了正确条款，回答把承担方写反了。
@@ -109,4 +144,4 @@ uv run --extra openai examples/rag_openai_judge.py
 - `metric.rag.faithfulness` 继续检查实际回答中的说法是否有文本依据。本例中可以查出“商家承担”缺乏依据。
 - `metric.rag.context_precision_without_reference` 用系统实际回答作为对照，检查靠前的文本对这个回答有多大帮助。没有独立参考答案时，这两项分数无法告诉你用户所需的事实是否都已找回。
 
-如果手头有标注的相关文本 ID，可以在本地算检索精度和召回率。[ID 检索示例](/examples/rag_retrieval_ids.py) · [按数据选择 RAG 指标](/evaluate/rag/metrics)。只有知识库文件时，从[生成题集并接入检索器](/evaluate/rag/workflow)开始。
+如果手头有标注的相关文本 ID，可以在本地算检索精确率和召回率。[ID 检索示例](/examples/rag_retrieval_ids.py) · [按数据选择 RAG 指标](/evaluate/rag/metrics)。只有知识库文件时，从[生成题集并接入检索器](/evaluate/rag/workflow)开始。
