@@ -2,7 +2,10 @@ import { defineConfig } from "blume";
 
 const inter = {
   name: "Inter",
-  variants: [{ src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" }],
+  variants: [
+    { src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" },
+    { src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2" },
+  ],
 };
 
 const products = [
@@ -38,11 +41,8 @@ export default defineConfig({
       display: inter,
       body: inter,
       mono: {
-        name: "IBM Plex Mono",
-        variants: [
-          { src: "../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", weight: 400 },
-          { src: "../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2", weight: 600 },
-        ],
+        name: "Paper Mono",
+        variants: [{ src: "../assets/fonts/PaperMono-Variable.woff2" }],
       },
     },
   },
@@ -54,4 +54,11 @@ export default defineConfig({
     links: [{ label: "报告文档问题", href: "https://github.com/datawhalechina/tally-judge/issues" }],
   },
   seo: { og: { enabled: false } },
+  ai: {
+    openInChat: ["claude", "chatgpt", "cursor"],
+  },
+  export: true,
+  dateFormat: { dateStyle: "long" },
+  lastModified: "git",
+  feedback: { comments: true },
 });
