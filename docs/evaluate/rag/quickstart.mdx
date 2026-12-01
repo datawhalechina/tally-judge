@@ -132,7 +132,7 @@ uv run --extra openai examples/rag_openai_judge.py
 | 指标 | 假设裁判这样判断 | 对应得分 |
 | --- | --- | --- |
 | 回答忠实度 `faithfulness` | 将系统回答拆成期限、运费承担方两条，只有期限得到检索文本支持。 | 1/2 = 0.5 |
-| 带参考答案的排序精度 `context_precision_with_reference` | 第一条客服时间无关，第 2、3 条分别支持参考答案中的一项规定。 | (1/2 + 2/3) / 2 ≈ 0.5833 |
+| 带参考答案的排序精确率 `context_precision_with_reference` | 第一条客服时间无关，第 2、3 条分别支持参考答案中的一项规定。 | (1/2 + 2/3) / 2 ≈ 0.5833 |
 | 参考事实召回率 `context_recall` | 参考答案中的两条规定都能在检索结果中找到。 | 2/2 = 1.0 |
 
 遇到这组判断，可以回看生成回答时交给模型的运费条款。检索已经找到了正确条款，回答把承担方写反了。
@@ -144,4 +144,4 @@ uv run --extra openai examples/rag_openai_judge.py
 - `metric.rag.faithfulness` 继续检查实际回答中的说法是否有文本依据。本例中可以查出“商家承担”缺乏依据。
 - `metric.rag.context_precision_without_reference` 用系统实际回答作为对照，检查靠前的文本对这个回答有多大帮助。没有独立参考答案时，这两项分数无法告诉你用户所需的事实是否都已找回。
 
-如果手头有标注的相关文本 ID，可以在本地算检索精度和召回率。[ID 检索示例](/examples/rag_retrieval_ids.py) · [按数据选择 RAG 指标](/evaluate/rag/metrics)。只有知识库文件时，从[生成题集并接入检索器](/evaluate/rag/workflow)开始。
+如果手头有标注的相关文本 ID，可以在本地算检索精确率和召回率。[ID 检索示例](/examples/rag_retrieval_ids.py) · [按数据选择 RAG 指标](/evaluate/rag/metrics)。只有知识库文件时，从[生成题集并接入检索器](/evaluate/rag/workflow)开始。

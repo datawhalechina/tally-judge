@@ -119,7 +119,7 @@ scored = Evaluator(metrics, cache=cache).run(Dataset.from_records(records))
 | 做法 | 设置 |
 | --- | --- |
 | 降低同时进行的步骤数 | `ExecutionConfig(max_concurrency=2)`，默认是 8。 |
-| 降低单条样本内的并发 | 上下文精度两项指标的 `concurrency` 参数，默认是 4。 |
+| 降低单条样本内的并发 | 上下文精确率两项指标的 `concurrency` 参数，默认是 4。 |
 | 缩短单次请求的等待 | 创建模型时的 `request_timeout`，默认 60 秒。 |
 | 先估算请求量 | 按[每个指标的请求次数](/evaluate/reference/judge-prompts#每个指标会请求几次裁判)乘以样本数。 |
 

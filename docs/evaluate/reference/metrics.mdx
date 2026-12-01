@@ -113,7 +113,7 @@ embeddings = create_embedding_model(
 
 ## 估算请求与解读失败
 
-- 每个条目的调用量按单条有效样本、评分缓存未命中、首次返回有效结构计数。`k` 是该样本的检索文本块数。比如 3 块文本评忠实度、有参考排序精度和上下文召回，通常产生 `2 + 3 + 1 = 6` 次生成请求。按模型的输入和输出 token 单价估算费用，不能仅用请求数换算金额。
+- 每个条目的调用量按单条有效样本、评分缓存未命中、首次返回有效结构计数。`k` 是该样本的检索文本块数。比如 3 块文本评忠实度、有参考排序精确率和上下文召回，通常产生 `2 + 3 + 1 = 6` 次生成请求。按模型的输入和输出 token 单价估算费用，不能仅用请求数换算金额。
 - 适配器的全部参数列在[内置插件清单](/evaluate/reference/plugins#openai-兼容适配器的参数)，这里只说影响请求量的几项。OpenAI 兼容聊天适配器默认省略 `temperature` 和 `top_p`，由服务端决定采样参数。可显式设置其中一项。默认每次请求超时为 60 秒（`request_timeout`），SDK 的传输重试被禁用。限流等请求失败会记为 `model_error`，补跑方法见[复用分数与补跑失败的题](/evaluate/runs/cache-and-retry)。返回内容无法按 JSON 或 schema 解析时，`structured_retries=1` 允许再生成一次，用尽后为 `model_output_error`。双提示指标的等级重试另计。
 - `Evaluator` 的评分缓存默认为 `None`。用 `create_cache_backend` 创建并传给 `cache` 参数后，命中时复用该项评分。`ExecutionConfig.max_concurrency` 限制同时执行的评测步骤。部分指标还会在单条样本内并发请求。查看单项评分结果的 `usage.generation` 和 `usage.embedding` 可核对请求记录。各指标的请求次数见[裁判提示词与调用量](/evaluate/reference/judge-prompts)。
 - 下文列出算法产生 `undefined` 的条件。缺字段、类型错误或模型调用失败由评测器记录为其他状态。模型例子用“若”标明假设的判定，用于核算分数。实际判定受模型和输入影响。见[结果与状态码](/evaluate/reference/status)和[样本字段约定](/evaluate/reference/fields)。
@@ -162,7 +162,7 @@ await score(
 
 ### metric.retrieval.text_context_precision
 
-按检索顺序逐块匹配参考证据文本，对每个命中位置的前缀精度取平均。无命中得 0。
+按检索顺序逐块匹配参考证据文本，对每个命中位置的前缀精确率取平均。无命中得 0。
 
 **输入字段**　`retrieved_contexts`、`reference_contexts`。
 
@@ -208,7 +208,7 @@ await score(
 
 ### metric.rag.context_precision_with_reference
 
-裁判逐块判断检索文本对参考答案是否有用，对各命中位置的前缀精度取平均。
+裁判逐块判断检索文本对参考答案是否有用，对各命中位置的前缀精确率取平均。
 
 **输入字段**　`user_input`、`reference`、`retrieved_contexts`。
 
@@ -227,7 +227,7 @@ await score("metric.rag.context_precision_with_reference", rag, llm=judge)
 
 ### metric.rag.context_precision_without_reference
 
-裁判逐块判断检索文本能否帮助给出实际回答，对各命中位置的前缀精度取平均。
+裁判逐块判断检索文本能否帮助给出实际回答，对各命中位置的前缀精确率取平均。
 
 **输入字段**　`user_input`、`response`、`retrieved_contexts`。
 
@@ -381,7 +381,7 @@ await score("metric.rag.answer_accuracy", rag, llm=judge)
 
 ### metric.rag.factual_correctness
 
-精度检查回答的事实能否得到参考答案支持，召回检查参考事实是否被回答覆盖。默认 F1 结合两个方向。每个方向的分母为返回判定数加 `1e-8`，最终得分保留两位小数。
+精确率检查回答的事实能否得到参考答案支持，召回检查参考事实是否被回答覆盖。默认 F1 结合两个方向。每个方向的分母为返回判定数加 `1e-8`，最终得分保留两位小数。
 
 **输入字段**　`response`、`reference`。
 
@@ -545,7 +545,7 @@ await score(
 
 ### metric.data.table_comparison
 
-比较两份带表头的 CSV。按行模式根据位置对齐，在共同列上统计匹配行。按列模式统计已对齐行中没有差异的共同列。精度的分母取实际行数或列数，召回取参考行数或列数。
+比较两份带表头的 CSV。按行模式根据位置对齐，在共同列上统计匹配行。按列模式统计已对齐行中没有差异的共同列。精确率的分母取实际行数或列数，召回取参考行数或列数。
 
 **输入字段**　`response`、`reference`。
 

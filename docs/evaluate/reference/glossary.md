@@ -46,6 +46,6 @@ description: 区分样本、数据集、实际输出、参考数据、裁判和�
 | 参考证据文本 | 标注证据、证据块、出题所用的原文 |
 | 裁判 | 裁判模型、裁判语言模型 |
 | 被测应用 | 应用、系统、被测系统 |
-| 精度 | 指 precision，即返回结果中相关项的比例。`answer_accuracy` 译作“准确度”，是另一项指标。 |
+| 精确率 | 即 precision，返回结果中相关项的比例。`answer_accuracy` 译作“准确度”，是另一项指标，两者不要混用。 |
 
 [字段类型与最小样本](/evaluate/reference/fields) · [结果与状态码](/evaluate/reference/status) · [发行版与源码版的差别](/evaluate/installation#发行版与源码版的差别)

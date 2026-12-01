@@ -15,7 +15,7 @@ TallyJudge 需要 **Python 3.12 或更高版本**。本站按源码主线编写�
 | RAG、检索、文本和自定义裁判指标（26 项） | 有 | 有 |
 | 单跳与多跳出题、评分缓存、事件记录、提示词优化 | 有 | 有 |
 | 命令行 `metrics list`、`run`、`runs show` | 有 | 有 |
-| Agent 工具召回、精度、参数、步数、禁用工具、最终状态、目标完成共 7 项指标，以及 `metric.conversation.criteria` | 无，只有 `metric.workflow.tool_sequence` | 有 |
+| Agent 工具召回、精确率、参数、步数、禁用工具、最终状态、目标完成共 7 项指标，以及 `metric.conversation.criteria` | 无，只有 `metric.workflow.tool_sequence` | 有 |
 | `metric.sql.semantic_equivalence`、`metric.data.table_comparison` | 无 | 有 |
 | `Suite` 与命令行 `suite show`、`suite run` | 无 | 有 |
 | 运行器 `create_runner`：HTTP、命令行、Dify | 无 | 有 |
@@ -90,7 +90,7 @@ python -m pip install .
 python examples/rag_retrieval_ids.py
 ```
 
-两种方式运行的是同一个本地检索示例。第一条样本的 ID 精度为 `0.5`，召回率为 `1.0`。从源码复跑实验时，用 `git rev-parse HEAD` 记录提交，并保留当时的依赖锁文件。
+两种方式运行的是同一个本地检索示例。第一条样本的 ID 精确率为 `0.5`，召回率为 `1.0`。从源码复跑实验时，用 `git rev-parse HEAD` 记录提交，并保留当时的依赖锁文件。
 
 ## 按任务安装可选依赖
 
