@@ -3,7 +3,7 @@ title: 样本字段约定
 description: 用 JSON 示例核对检索、对话、SQL 和 Agent 轨迹的字段结构，再映射到自己的数据列。
 ---
 
-> **适用版本**　按源码版编写。发行版 0.1.0 的内置指标不读取 `messages`、`expected_calls`、`forbidden_tools`、`final_state` 和 `expected_state`。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　按源码版编写。发行版 0.1.0 的内置指标不读取 `messages`、`expected_calls`、`forbidden_tools`、`final_state` 和 `expected_state`。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 下面各行展示一个字段的 JSON 值。一条样本只需填入所选指标要求的字段。对照每个指标的必填项和可选项，见[内置指标速查](/evaluate/reference/metrics)。
 
@@ -100,7 +100,7 @@ description: 用 JSON 示例核对检索、对话、SQL 和 Agent 轨迹的字�
 
 ## 按字段反查指标
 
-下表省略共有的 `metric.` 前缀，包含必填和可选输入。
+下表由 `python tools/gen_fields_doc.py` 从注册表生成，省略共有的 `metric.` 前缀，包含必填和可选输入。
 
 | 字段 | 使用它的内置指标 |
 | --- | --- |
