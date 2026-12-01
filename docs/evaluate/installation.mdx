@@ -33,19 +33,19 @@ TallyJudge 需要 **Python 3.12 或更高版本**。本站按源码主线编写�
 
 在准备存放示例的空目录中操作。先检查 `python --version`，确保它指向 Python 3.12+，再创建并激活虚拟环境。
 
-**macOS / Linux**
+<CodeGroup>
 
-```bash
+```bash macOS / Linux
 python -m venv .venv
 source .venv/bin/activate
 ```
 
-**Windows PowerShell**
-
-```powershell
+```powershell Windows PowerShell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
+
+</CodeGroup>
 
 激活后安装并验证：
 
@@ -65,7 +65,7 @@ uv add tallyjudge
 uv run python -c "from tallyjudge import Dataset, Evaluator, create_metric; print('TallyJudge OK')"
 ```
 
-之后用 `uv run python first_eval.py` 运行[第一个示例](/evaluate/quickstart)。pip 和 uv 均从 PyPI 安装；本文档已用发行版 0.1.0 核对首跑输出。[PyPI 发行记录](https://pypi.org/project/tallyjudge/#history)
+之后用 `uv run python first_eval.py` 运行[第一个示例](/evaluate/quickstart)。pip 和 uv 均从 PyPI 安装；本文档已用发行版 0.1.0 核对首跑输出。历次发行见 [PyPI 发行记录](https://pypi.org/project/tallyjudge/#history)。
 
 ## 从源码运行
 

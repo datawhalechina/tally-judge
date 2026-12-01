@@ -3,33 +3,52 @@ title: 给第一条 RAG 回答评分
 description: 用真实回答和按检索顺序排列的文本评估 RAG，按有无参考答案选择裁判指标。
 ---
 
-> **适用版本**　发行版 0.1.0 与源码版均可。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　发行版 0.1.0 与源码版均可。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 顾客问“签收后多久可以申请无理由退货？寄回运费由谁承担？”检索器返回了两条正确规定，系统却回答“商家承担运费”。下面用这条记录分别检查回答有多少陈述得到支持、相关文本排在第几位，以及检索结果覆盖了哪些参考事实。
 
 ## 准备裁判模型
 
-这个示例会向你指定的 Chat Completions 服务发送问题、回答和检索文本。请准备支持 JSON 输出的模型、服务密钥和该服务提供的模型名。先在已激活的环境运行 `python -m pip install "tallyjudge[openai]"`。如果使用 uv 项目，运行 `uv add "tallyjudge[openai]"`。从源码运行的安装方法见[安装 TallyJudge](/evaluate/installation)。
+请准备支持 JSON 输出的模型、服务密钥和该服务提供的模型名。
+
+:::warning[数据会发送到模型服务]
+这个示例会把问题、回答和检索文本发给你指定的 Chat Completions 服务。评测含敏感内容的数据前，先确认这个服务可以接收它们。
+:::
+
+先安装 `openai` 扩展：
+
+<CodeGroup>
+
+```bash pip
+python -m pip install "tallyjudge[openai]"
+```
+
+```bash uv
+uv add "tallyjudge[openai]"
+```
+
+</CodeGroup>
+从源码运行的安装方法见[安装 TallyJudge](/evaluate/installation)。
 
 在运行示例的同一个终端中设置环境变量。把占位内容换成实际值。
 
-**macOS / Linux**
+<CodeGroup>
 
-```bash
+```bash macOS / Linux
 export OPENAI_API_KEY="你的服务密钥"
 export JUDGE_MODEL="你的裁判模型名"
 # 使用其他兼容服务时，设置它提供的 API 地址，例如：
 # export OPENAI_BASE_URL="http://localhost:8000/v1"
 ```
 
-**Windows PowerShell**
-
-```powershell
+```powershell Windows PowerShell
 $env:OPENAI_API_KEY = "你的服务密钥"
 $env:JUDGE_MODEL = "你的裁判模型名"
 # 使用其他兼容服务时，设置它提供的 API 地址，例如：
 # $env:OPENAI_BASE_URL = "http://localhost:8000/v1"
 ```
+
+</CodeGroup>
 
 ## 运行一条样本
 
@@ -86,7 +105,21 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-在脚本所在目录运行 `python rag_openai_judge.py`。使用 uv 项目时运行 `uv run python rag_openai_judge.py`。如果已经克隆 TallyJudge 仓库，也可直接在仓库根目录运行：
+在脚本所在目录运行：
+
+<CodeGroup>
+
+```bash pip
+python rag_openai_judge.py
+```
+
+```bash uv
+uv run python rag_openai_judge.py
+```
+
+</CodeGroup>
+
+如果已经克隆 TallyJudge 仓库，也可直接在仓库根目录运行：
 
 ```bash
 uv run --extra openai examples/rag_openai_judge.py

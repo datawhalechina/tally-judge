@@ -11,7 +11,7 @@ TallyJudge 是一个评测 LLM 应用的 Python 库。它提供一个依赖很�
 
 ## 安装
 
-首次使用可从[安装与版本选择](docs/evaluate/installation.md)和[第一个离线示例](docs/evaluate/quickstart.md)开始。本文档覆盖源码主线；CLI 配置复跑、Text2SQL 和 Dify 等功能需要对应的源码版本。
+首次使用可从[安装与版本选择](docs/evaluate/installation.mdx)和[第一个离线示例](docs/evaluate/quickstart.mdx)开始。本文档覆盖源码主线；CLI 配置复跑、Text2SQL 和 Dify 等功能需要对应的源码版本。
 在使用 Python 3.12 或更高版本的 uv 项目中，从 PyPI 添加 TallyJudge。
 
 ```bash
@@ -31,7 +31,7 @@ uv add tallyjudge
 | 检索返回的块 ID 和人工标注的相关块 ID | [本地评估检索](examples/rag_retrieval_ids.py) | 对比“多召回了一块”和“漏召回了一块”对精度、召回率的影响。运行 `uv run examples/rag_retrieval_ids.py` 即可，无需密钥。 |
 | 只有知识库切片 | [从切片生成题集](examples/rag_generate_testset.py) | 从两段材料生成最多两道题，查看参考答案和对应证据。 |
 
-运行 OpenAI 示例前，在终端设置 `OPENAI_API_KEY` 和 `JUDGE_MODEL`。使用兼容服务时再设置 `OPENAI_BASE_URL`。[命令和完整示例](docs/evaluate/rag/quickstart.md)
+运行 OpenAI 示例前，在终端设置 `OPENAI_API_KEY` 和 `JUDGE_MODEL`。使用兼容服务时再设置 `OPENAI_BASE_URL`。[命令和完整示例](docs/evaluate/rag/quickstart.mdx)
 
 ## 用参考答案给一批回答评分
 

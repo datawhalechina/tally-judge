@@ -3,7 +3,7 @@ title: 注册与测试
 description: 声明插件入口，生成清单，检查安装后的插件发现，并用离线样本验证实际分数。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk` 和 `manifest` 命令。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk` 和 `manifest` 命令。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 本页从仓库根目录操作，使用已通过 `uv sync` 配好的开发环境和仓库自带的[长度比插件包](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)。把插件装进运行评测的同一个 Python 环境后，工厂函数和命令行都能通过 ID 找到它。
 
@@ -109,6 +109,10 @@ def test_length_ratio():
 
 ## 控制加载哪些插件
 
-插件运行时拥有当前 Python 进程的权限，请仅安装可信来源的包。环境变量 `TALLYJUDGE_PLUGINS` 按入口名筛选已安装插件，多个入口用逗号分隔。设为 `length_ratio` 时会发现本例和内置插件，设为空字符串时只使用内置插件。未设置时会查找所有已安装的入口。
+:::warning[只安装可信来源的插件]
+插件在评测进程里运行，拥有这个 Python 进程的全部权限，能读到环境变量里的密钥和你交给评测的数据。
+:::
+
+环境变量 `TALLYJUDGE_PLUGINS` 按入口名筛选已安装插件，多个入口用逗号分隔。设为 `length_ratio` 时会发现本例和内置插件，设为空字符串时只使用内置插件。未设置时会查找所有已安装的入口。
 
 如果安装后没有看到插件，先确认命令行和安装命令使用同一环境，再检查入口名、`模块:对象` 路径和上述筛选设置。清单无法加载或 ID 冲突时可查看注册表的警告日志。内置 ID 保留给框架使用。接口版本不受支持时，按 ID 创建插件会抛出 `PluginError`。

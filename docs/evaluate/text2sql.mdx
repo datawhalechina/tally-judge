@@ -5,13 +5,13 @@ sidebar:
 description: 用同一道销量题，分别检验两条 SQL 的含义和它们在给定数据上的输出。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有表格比较和 SQL 语义这两项指标。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有表格比较和 SQL 语义这两项指标。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 业务问题是“每种商品一共卖了多少件”。参考查询按商品求数量之和，候选查询按商品数记录条数。如果每笔交易恰好只买一件，两条查询会交出同一张表。下面先用 SQLite 验证这个现象，再看两种指标各能回答什么问题。
 
 ## 在本地比较结果表
 
-需要源码版的 `table-comparison` 扩展。按[安装指南](/evaluate/installation#从源码运行)取得仓库，在仓库根目录保存以下代码为 `check_sql.py`，运行 `uv run --extra table-comparison python check_sql.py`。样本数据和数据库都在内存中，无需模型。
+需要源码版的 `table-comparison` 扩展。按[安装指南](/evaluate/installation#从源码运行)取得仓库，在仓库根目录保存以下代码为 `check_sql.py`。样本数据和数据库都在内存中，无需模型。
 
 ```python
 import csv
@@ -57,6 +57,12 @@ for row in run.rows:
     print(row.case_id, score.status, score.value)
 ```
 
+在仓库根目录运行：
+
+```bash
+uv run --extra table-comparison python check_sql.py
+```
+
 ```text
 one-each success 1.0
 reversed success 0.0
@@ -66,11 +72,17 @@ three-cups success 0.5
 
 第一批数据中两个商品各卖一件。第二批把杯子的数量改为 3 后，`COUNT(*)` 仍然返回 1，只有笔这一行能匹配，行 F1 降为 0.5。`reversed` 仅颠倒了行序。业务要求排名时应保留顺序；如果只验收结果集合，应先用相同的业务键给两边排序，并保留重复行。
 
-> **先核对列名。** 默认行评分按位置对齐，只核对共同列。`renamed` 把两列全部改名，数值也改成 99，仍然得了 1.0。如果字段名也是接口约定，应在评分前核对两边的表头。只想按列计分时可设置 `mode="columns"`。[表格指标定义](/evaluate/reference/metrics#metricdatatable_comparison)
+:::warning[先核对列名]
+默认行评分按位置对齐，只核对共同列。`renamed` 把两列全部改名，数值也改成 99，仍然得了 1.0。如果字段名也是接口约定，应在评分前核对两边的表头。只想按列计分时可设置 `mode="columns"`。计分规则见[表格指标定义](/evaluate/reference/metrics#metricdatatable_comparison)。
+:::
 
 ## 请裁判判断 SQL 语义
 
-将下面的部分追加在同一脚本末尾。它复用上面的两条查询和表结构。需要兼容 OpenAI Chat Completions 的服务，以及 `openai` 扩展。先按 [RAG 教程](/evaluate/rag/quickstart)设置环境变量 `OPENAI_API_KEY` 和 `JUDGE_MODEL`，再运行 `uv run --extra table-comparison --extra openai python check_sql.py`。
+将下面的部分追加在同一脚本末尾。它复用上面的两条查询和表结构。需要兼容 OpenAI Chat Completions 的服务，以及 `openai` 扩展。先按 [RAG 教程](/evaluate/rag/quickstart)设置环境变量 `OPENAI_API_KEY` 和 `JUDGE_MODEL`，追加代码后运行：
+
+```bash
+uv run --extra table-comparison --extra openai python check_sql.py
+```
 
 ```python
 import asyncio
