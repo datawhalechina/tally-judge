@@ -3,7 +3,9 @@ title: 结果、状态码与覆盖率
 description: 从整次运行、单条样本和单项评分三个层次读结果，计算覆盖率与均值。
 ---
 
-一条样本可以调用应用成功、完全匹配得 `0.0`，同时另一个指标因缺少字段而失败。检查回归时先看 `run.run_status`，再对每个指标一起读 `coverage`、`mean` 和 `status_counts`。下表适用于[当前仓库版本](/evaluate/installation)。
+> **适用版本**　按源码版编写。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+
+一条样本可以调用应用成功、完全匹配得 `0.0`，同时另一个指标因缺少字段而失败。检查回归时先看 `run.run_status`，再对每个指标一起读 `coverage`、`mean` 和 `status_counts`。
 
 ## 单项评分
 
@@ -27,6 +29,8 @@ description: 从整次运行、单条样本和单项评分三个层次读结果�
 | `model_error` | 模型调用失败，查看 `exception_type` 和请求日志。 |
 | `metric_error` | 指标执行期间出现其他异常，查看 `exception_type`。 |
 | `internal_error` | 运行时出现未处理异常，检查部分结果、异常和日志。 |
+
+其余状态各有一个固定的类别：`undefined` 对应 `undefined_score`，`timeout` 对应 `timeout`，`invalid_output` 对应 `invalid_output`。`error.code` 只在 `undefined_score` 和 `model_output_error` 下有值，各指标的原因码列在[内置指标速查](/evaluate/reference/metrics)的“输出”一行。
 
 ## 汇总分母
 
@@ -54,4 +58,24 @@ description: 从整次运行、单条样本和单项评分三个层次读结果�
 | `error`、`timeout`、`cancelled` | 该应用步骤失败、超时或取消，本条样本的指标保持 `not_started`。 |
 | `not_started`、`running` | 应用尚未启动或正在运行。 |
 
-整次运行的状态为 `running`、`completed`、`aborted`、`cancelled` 或 `stopped`。`completed` 表示调度完成，允许其中出现失败或无定义的分数。`aborted` 表示按失败策略或因异常中止；`cancelled` 表示外部取消；`stopped` 表示超时步骤超过清理期限。提前结束时检查 `stop_reason` 和 `cleanup_warnings`。失败策略与超时单位见 [Python API](/evaluate/reference/api)。
+`row.task.error.category` 只有三种取值：
+
+| `row.task.error.category` | 对应的应用状态 | 应查看什么 |
+| --- | --- | --- |
+| `experiment_error` | `error` | 应用函数或运行器抛出异常，或返回了 JSON 对象和 `None` 以外的值。异常类名在 `exception_type`。 |
+| `timeout` | `timeout` | 应用步骤超过了 `ExecutionConfig.timeout`。 |
+| `internal_error` | `error` | 调度过程出现未处理异常，整次运行随之中止。 |
+
+`run.run_status` 说明调度怎样结束，`run.stop_reason` 给出提前结束的原因。
+
+| `run_status` | `stop_reason` | 含义 |
+| --- | --- | --- |
+| `completed` | `None` | 调度走完全部步骤。其中可以有失败或无定义的分数。 |
+| `aborted` | `failure_policy` | `failure_policy="raise"` 时有步骤出现 `error` 或 `timeout`。 |
+| `aborted` | `client_loop` | 模型客户端被用在了另一个事件循环里，常见于用同一个模型对象连续调用两次同步的 `run()`。改为在一个 `asyncio.run(main())` 中创建客户端并 `await ...arun(...)`。 |
+| `aborted` | `internal_error` | 调度过程出现未处理异常。 |
+| `cancelled` | `external_cancel` | 调用方取消了这次运行，例如取消了 `arun` 所在的任务。 |
+| `stopped` | `cleanup_timeout` | 超时或取消的步骤在 `cleanup_timeout` 内没有退出，调度不再安排新步骤。受影响的样本列在 `run.cleanup_warnings`。 |
+| `running` | `None` | 只出现在 `RunCollector.snapshot()` 取得的运行中快照里。 |
+
+提前结束的运行都以异常收场。`failure_policy` 中止时抛出 `EvaluationAborted`，已完成的部分在 `exc.partial_result`。`client_loop`、`internal_error` 和外部取消抛出原始异常，这时要事先给 `run(..., collector=RunCollector())` 传入收集器，再用 `collector.snapshot()` 取回部分结果。失败策略与超时单位见 [Python API](/evaluate/reference/api)。

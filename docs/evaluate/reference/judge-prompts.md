@@ -3,6 +3,8 @@ title: 裁判提示词与语言
 description: 查看各项指标把哪些信息交给模型、每道题需要几次请求，以及如何用目标语言编写业务评分标准。
 ---
 
+> **适用版本**　按源码版编写。发行版 0.1.0 不含 `sql.semantic_equivalence`、`workflow.goal_completion` 和 `conversation.criteria`，其忠实度指标使用修订 1。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+
 给一条回答打分，模型能看到哪些材料，取决于所选指标。忠实度裁判看回答和实际召回的证据；SQL 语义裁判看两条 SQL 和表结构；工具召回率直接比对运行记录，用不到模型。选择指标时，先确定你愿意把哪些信息当作判分依据。[完整指标和输入字段](/evaluate/reference/metrics)
 
 ## 一条退货回答如何得到忠实度分数
@@ -31,7 +33,7 @@ description: 查看各项指标把哪些信息交给模型、每道题需要几�
 | [rag.factual_correctness](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/_factual_prompts.py) | 2 或 4 | 每个方向分别拆陈述、核对证据。精度和召回各查一个方向，默认 F1 查两个方向。 |
 | [rag.noise_sensitivity](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/_noise_prompts.py) | `2k + 3` | 先拆参考答案和回答，再让每个块分别核对两组陈述，最后用参考答案核对回答。 |
 | [rag.answer_accuracy](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/answer_accuracy.py)、[rag.context_relevance](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/context_relevance.py)、[rag.response_groundedness](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/response_groundedness.py) | 通常各 2 | 准确度交换回答与参考答案的呈现顺序；另两项各用两份指令判断上下文的相关性或对回答的支持。等级越界时可重试。 |
-| [sql.semantic_equivalence](https://github.com/datawhalechina/tally-judge/blob/ec003395bb37c223fc981e6567162513aec52a71/src/ragas/metrics/collections/sql_semantic_equivalence/util.py) | 1 | 使用迁移自 Ragas 的模板。裁判分别解释候选 SQL 和参考 SQL，结合可选表结构判断等价性。 |
+| [sql.semantic_equivalence](https://github.com/datawhalechina/tally-judge/blob/4ea97cdc38478715ee590609ec17093ddd91c011/tallyjudge/plugins/metrics/sql/semantic_equivalence.py) | 1 | 使用迁移自 Ragas 的模板。裁判分别解释候选 SQL 和参考 SQL，结合可选表结构判断等价性。 |
 | [workflow.goal_completion](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/workflow/goal_completion.py) | 有可用的成功工具结果时 1 | 将用户目标、成功工具的结果和可见的最终答复交给裁判；若没有可用工具结果，直接返回无定义。 |
 | [conversation.criteria](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/conversation/criteria.py) | 1 | 给出按顺序排列的会话和业务标准，返回二元判定与理由。 |
 | [custom.numeric / categorical](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/custom/judge.py) | 默认 1 | 根据 `criteria` 给出分值或标签。投票次数由 `strictness` 决定；偶数向上取到下一个奇数。 |

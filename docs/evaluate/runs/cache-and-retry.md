@@ -1,0 +1,126 @@
+---
+title: 复用分数与补跑失败的题
+sidebar:
+  label: 复用分数与补跑
+description: 用评分缓存跳过已经算出的分数，只为限流或超时的题重新请求裁判。
+---
+
+> **适用版本**　评分缓存在发行版 0.1.0 与源码版均可；本页示例用到的测试客户端和对话指标仅源码版提供。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+
+用裁判模型评一千道题，中途有三十道遇到限流。内置的 OpenAI 兼容适配器不会自动重试失败的请求，这三十道题会记为 `model_error`，其余题照常得分。给 `Evaluator` 配一个评分缓存后，再跑一遍同样的评测，已经得分的题直接读缓存，只有失败的题会重新请求裁判。
+
+## 补跑一道限流的题
+
+下面的示例用测试客户端代替真实服务，按顺序排好四次应答，其中第二次模拟限流。整段代码离线运行，保存为 `retry_failed.py` 后执行 `python retry_failed.py`。
+
+```python
+import asyncio
+
+from tallyjudge import (
+    Dataset, Evaluator, ExecutionConfig, create_cache_backend,
+    create_language_model, create_metric,
+)
+from tallyjudge.sdk.testing import ScriptedClient
+
+cases = Dataset.from_records([
+    {"case_id": "a", "messages": [{"role": "assistant", "content": "订单号是 41。"}]},
+    {"case_id": "b", "messages": [{"role": "assistant", "content": "订单号是 42。"}]},
+    {"case_id": "c", "messages": [{"role": "assistant", "content": "请稍等。"}]},
+])
+yes = '{"reason": "给出了订单号", "verdict": 1}'
+no = '{"reason": "没有订单号", "verdict": 0}'
+
+
+async def main():
+    client = ScriptedClient()
+    client.chat_reply(yes)
+    client.responses.append(RuntimeError("429 Too Many Requests"))
+    client.chat_reply(no)
+    client.chat_reply(yes)
+
+    judge = create_language_model(
+        "model.openai_compatible.chat_completions", client=client, model="example-judge"
+    )
+    metric = create_metric(
+        "metric.conversation.criteria", llm=judge, criteria="明确给出订单号"
+    )
+    cache = create_cache_backend(
+        "cache.local.sqlite", path="scores.sqlite", namespace="order-id-check"
+    )
+    evaluator = Evaluator(
+        [metric], cache=cache, config=ExecutionConfig(max_concurrency=1)
+    )
+    key = metric.spec.id
+
+    for attempt in range(1, 4):
+        sent = len(client.calls)
+        run = await evaluator.arun(cases)
+        scores = [run.row_for(case).metrics[key] for case in ("a", "b", "c")]
+        print(
+            f"第 {attempt} 轮：请求 {len(client.calls) - sent} 次，"
+            f"覆盖率 {run.summary[key]['coverage']:.0%}，"
+            f"命中缓存 {[score.cache_hit for score in scores]}"
+        )
+        retryable = [
+            score for score in scores
+            if score.error and score.error.category in ("model_error", "timeout")
+        ]
+        if not retryable:
+            break
+        await asyncio.sleep(1)
+
+
+asyncio.run(main())
+```
+
+```text
+第 1 轮：请求 3 次，覆盖率 67%，命中缓存 [False, False, False]
+第 2 轮：请求 1 次，覆盖率 100%，命中缓存 [True, False, True]
+```
+
+第一轮里 `b` 的请求失败，`a` 和 `c` 的分数写入 `scores.sqlite`。第二轮只为 `b` 发了一次请求。循环只在出现 `model_error` 或 `timeout` 时继续，因为缺字段这类 `validation_error` 重跑多少次都不会变。换成真实服务时，把 `ScriptedClient()` 换成 `AsyncOpenAI()`，把等待时间调到服务的限流窗口以上。
+
+终端里还会出现一条 `Model scoring failed` 日志和对应的异常栈，它来自第一轮失败的那次请求。
+
+## 缓存何时命中
+
+一项评分要同时满足下面的条件才会读缓存，任何一项变了都会重新计算。
+
+| 条件 | 说明 |
+| --- | --- |
+| 命名空间相同 | 创建缓存时的 `namespace`。换一套业务含义时换一个名字，例如换了知识库版本。 |
+| 指标相同 | 指标 ID、修订号和 `config_snapshot()` 都一致。改了 `criteria`、量表、`strictness` 等构造参数就是另一项评分。 |
+| 裁判相同 | 模型名、采样参数和部署标识一致。部署标识默认取客户端 `base_url` 的摘要，同一地址背后有多个部署时用 `endpoint_id` 区分。 |
+| 指标收到的输入相同 | 按映射后实际传给指标的字段计算，与 `case_id` 和样本里的其他列无关。 |
+
+只有 `success` 且有值的评分会写入缓存。`error`、`undefined`、`timeout` 都不缓存，下一次运行会重新计算。命中缓存的评分 `cache_hit` 为 `True`，它没有产生请求，`usage` 为 `None`。
+
+缓存文件可以跨进程、跨天复用。更换裁判模型或指标参数后不需要清空它，新旧两种配置的分数各自保存。
+
+## 应用的输出不在缓存里
+
+缓存保存的是指标的分数。用 `@experiment` 或运行器时，每次运行都会重新调用被测应用。应用调用昂贵或者结果不稳定时，先跑一次应用并保存它的输出，之后只对保存下来的记录评分。
+
+```python
+from tallyjudge import Dataset, Evaluator
+
+records = [
+    {**run.input_for(row.case_id), **row.task.output}
+    for row in run.rows
+    if row.task.status == "success"
+]
+scored = Evaluator(metrics, cache=cache).run(Dataset.from_records(records))
+```
+
+这里的 `run` 是 `answer.run(dataset, ...)` 的返回值，`metrics` 和 `cache` 是你已经创建好的指标与缓存。把 `records` 写成 JSONL 后，也可以交给[配置文件](/evaluate/runs/suites)反复评分。
+
+## 减少限流
+
+| 做法 | 设置 |
+| --- | --- |
+| 降低同时进行的步骤数 | `ExecutionConfig(max_concurrency=2)`，默认是 8。 |
+| 降低单条样本内的并发 | 上下文精度两项指标的 `concurrency` 参数，默认是 4。 |
+| 缩短单次请求的等待 | 创建模型时的 `request_timeout`，默认 60 秒。 |
+| 先估算请求量 | 按[每个指标的请求次数](/evaluate/reference/judge-prompts#每个指标会请求几次裁判)乘以样本数。 |
+
+[内置插件清单](/evaluate/reference/plugins)列出了缓存和模型适配器的全部参数，[结果与状态码](/evaluate/reference/status)解释了每种失败类别。
