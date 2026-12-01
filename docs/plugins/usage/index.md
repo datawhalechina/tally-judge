@@ -3,7 +3,7 @@ title: 查看和使用已安装的插件
 description: 在当前环境查找已安装的插件，按 ID 创建指标，用一道样本验证评分。
 ---
 
-> **适用版本**　`metrics list` 和按 ID 创建指标在发行版 0.1.0 与源码版均可；导入器、运行器和分析器仅源码版提供。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　`metrics list` 和按 ID 创建指标在发行版 0.1.0 与源码版均可；导入器、运行器和分析器仅源码版提供。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 在已安装 TallyJudge 的环境中运行 `tallyjudge metrics list`（uv 项目用 `uv run tallyjudge metrics list`），可以查看当前环境能发现的指标。模型、导入器等其他种类可用 Python 查询，随框架安装的全部插件及其参数见[内置插件清单](/evaluate/reference/plugins)。比如，列出可用的轨迹与数据导入器：
 
@@ -29,7 +29,7 @@ result = Evaluator([metric]).run(cases)
 print(result.row_for("ticket").metrics[metric.spec.id].value)  # 1.0
 ```
 
-换指标时，先核对它要读哪些字段、是否需要裁判模型。[内置指标速查](/evaluate/reference/metrics) · [样本字段约定](/evaluate/reference/fields)
+换指标时，先核对它要读哪些字段、是否需要裁判模型。分别见[内置指标速查](/evaluate/reference/metrics)和[样本字段约定](/evaluate/reference/fields)。
 
 ## 使用框架适配和第三方插件
 

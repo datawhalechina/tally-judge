@@ -20,4 +20,4 @@ description: 按发布版本和源码提交定位影响已有评测的变化。
 
 ## PyPI 0.1.0 · 2026-11-25
 
-此版本声明为 Alpha，支持 Python 3.12+。要确认当前解释器实际使用的包版本，运行 `python -c "from importlib.metadata import version; print(version('tallyjudge'))"`；源码版的版本号形如 `0.0.1.dev33+gd62564352`，数值上小于 `0.1.0`，请另用 `git rev-parse HEAD` 记录提交。包版本与指标修订号分别记录。[PyPI 发行文件](https://pypi.org/project/tallyjudge/0.1.0/#files) · [与 Ragas 的差异](/evaluate/reference/ragas)
+此版本声明为 Alpha，支持 Python 3.12+。要确认当前解释器实际使用的包版本，运行 `python -c "from importlib.metadata import version; print(version('tallyjudge'))"`；源码版的版本号形如 `0.0.1.dev33+gd62564352`，数值上小于 `0.1.0`，请另用 `git rev-parse HEAD` 记录提交。包版本与指标修订号分别记录。发行文件见 [PyPI 发行文件](https://pypi.org/project/tallyjudge/0.1.0/#files)，迁移对照见[与 Ragas 的差异](/evaluate/reference/ragas)。

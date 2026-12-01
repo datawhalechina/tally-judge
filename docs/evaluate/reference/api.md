@@ -3,7 +3,7 @@ title: 核心 Python API
 description: 构造数据集、绑定指标、执行评测，以及选择并发与超时策略。
 ---
 
-> **适用版本**　按源码版编写。`Suite`、`create_runner`、`create_importer` 和 `create_analyzer` 仅源码版提供，其余入口发行版 0.1.0 也有。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　按源码版编写。`Suite`、`create_runner`、`create_importer` 和 `create_analyzer` 仅源码版提供，其余入口发行版 0.1.0 也有。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 以下入口均从 `tallyjudge` 导入。已有回答可直接交给 `Evaluator`；需要先调用应用时，使用 `experiment`；需要与同事共享一份配置时，使用 `Suite`。
 
@@ -16,6 +16,27 @@ description: 构造数据集、绑定指标、执行评测，以及选择并发�
 | `create_metric(plugin_id, **config)` | 创建指标；配置中传入该指标所需的模型对象与参数。 |
 | `MetricBinding(metric, key=None, input_map=None)` | 为一次运行绑定结果键和列名。默认键为指标 ID，默认同名取列。`input_map={"response": "answer"}` 会把 `answer` 列传给指标的 `response`。同一运行的绑定键必须唯一。 |
 | `create_runner(plugin_id, **config)` | 创建逐样本调用的应用运行器，可交给 `experiment(runner)`。配置与示例见[运行器协议](/evaluate/reference/runners)。 |
+
+`Dataset` 只有 `from_records` 一个构造入口，文件要先读成字典。JSONL 每行一个对象，可以直接传入。CSV 的每一格都是字符串，列表和对象类型的列要先解析。
+
+```python
+import csv
+import json
+
+from tallyjudge import Dataset
+
+with open("samples.jsonl", encoding="utf-8") as stream:
+    dataset = Dataset.from_records(json.loads(line) for line in stream if line.strip())
+
+with open("samples.csv", encoding="utf-8", newline="") as stream:
+    rows = [
+        {**row, "retrieved_contexts": json.loads(row["retrieved_contexts"])}
+        for row in csv.DictReader(stream)
+    ]
+dataset = Dataset.from_records(rows)
+```
+
+第二段假定 CSV 的 `retrieved_contexts` 一格里存的是 JSON 数组。各字段要求的类型见[样本字段约定](/evaluate/reference/fields)。
 
 ## 执行入口
 

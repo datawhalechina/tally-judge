@@ -3,7 +3,7 @@ title: HTTP 与命令行运行器
 description: 应用如何接收一条样本、返回用于评分的字段，以及定位调用失败。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有运行器。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有运行器。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 两种运行器都遵循“一个样本输入、一个应用输出”的约定。默认只发送 `user_input`；服务还需要其他列时通过 `input_fields` 明确指定。参考答案等评分标签可以留在数据集中供指标使用。
 
@@ -80,4 +80,4 @@ success PING 1.0
 
 ## 判断应用是否确实参与评分
 
-正常返回 JSON 对象时，`row.task.status == "success"`，指标可以读取该对象的输出列。HTTP 或未使用模板的命令行程序返回 JSON `null` 时，状态为 `skipped`，与行函数返回 `None` 的语义相同；使用模板的命令行程序须返回对象以便附加 `workspace_files`。缺少选中的输入列、无法解析输出，或返回数组、字符串等其他类型时，状态为 `error`，通常可见 `row.task.error.category == "experiment_error"`。上述跳过和失败样本的指标保持 `not_started`。在 `success` 状态下返回对象却漏了指标需要的列，则应检查相应指标的输入校验结果。[结果与状态码](/evaluate/reference/status)
+正常返回 JSON 对象时，`row.task.status == "success"`，指标可以读取该对象的输出列。HTTP 或未使用模板的命令行程序返回 JSON `null` 时，状态为 `skipped`，与行函数返回 `None` 的语义相同；使用模板的命令行程序须返回对象以便附加 `workspace_files`。缺少选中的输入列、无法解析输出，或返回数组、字符串等其他类型时，状态为 `error`，通常可见 `row.task.error.category == "experiment_error"`。上述跳过和失败样本的指标保持 `not_started`。在 `success` 状态下返回对象却漏了指标需要的列，则应检查相应指标的输入校验结果。见[结果与状态码](/evaluate/reference/status)。

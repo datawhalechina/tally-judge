@@ -1,7 +1,5 @@
 ---
-title: 插件
-sidebar:
-  label: 插件概览
+title: 插件概览
 description: 使用已有指标、模型和 Agent 框架适配，或开发团队自己的插件。
 ---
 
@@ -14,4 +12,4 @@ description: 使用已有指标、模型和 Agent 框架适配，或开发团队
 
 ## 插件开发
 
-要复用团队自己的评分公式、模型服务或框架适配时，从[SDK 与扩展接口](/plugins/sdk)选择对应的插件种类。也可以直接阅读[编写指标](/plugins/metrics)、[接入模型](/plugins/model-adapters)或[注册与测试](/plugins/registration-and-tests)。
+要复用团队自己的评分公式、模型服务或框架适配时，从[SDK 契约与扩展种类](/plugins/sdk)选择对应的插件种类。也可以直接阅读[编写指标](/plugins/metrics)、[接入模型](/plugins/model-adapters)或[注册与测试](/plugins/registration-and-tests)。

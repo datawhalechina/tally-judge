@@ -85,7 +85,7 @@ title: 内置插件清单
 description: 按种类列出随 TallyJudge 安装的插件 ID、构造参数、所需扩展和可用版本。
 ---
 
-> **适用版本**　按源码版编写。每张表的最后一列标出发行版 0.1.0 是否包含该插件。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　按源码版编写。每张表的最后一列标出发行版 0.1.0 是否包含该插件。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 每个插件都按 ID 创建，例如 `create_runner("runner.http.json", url=...)`。“构造参数”一列中，带等号的参数有默认值，其余必填。“扩展”一列非空时，先安装同名的[可选依赖](/evaluate/installation#按任务安装可选依赖)。36 项指标的参数和计分方式单独列在[内置指标速查](/evaluate/reference/metrics)。
 

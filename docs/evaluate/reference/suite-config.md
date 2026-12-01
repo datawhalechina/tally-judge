@@ -3,7 +3,7 @@ title: Suite TOML 字段
 description: 配置样本、指标、模型、应用运行器及覆盖文件。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有 `Suite`。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有 `Suite`。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 Suite 用 TOML 描述一组可以复跑的评测。第一份可运行文件见[用配置文件复跑评测](/evaluate/runs/suites)。
 

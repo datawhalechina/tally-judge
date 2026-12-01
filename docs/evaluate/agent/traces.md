@@ -3,7 +3,7 @@ title: 从日志核对工具参数
 description: 把逐步记录的 JSONL 日志导入为 Agent 轨迹，对同一笔退款分别核对工具名称与订单号。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有导入器和工具参数指标。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有导入器和工具参数指标。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 用户要退的是订单 42。Agent 调用了查询和退款两个工具，两次都执行成功。如果它把退款发到了订单 24，只核对工具名称就会漏掉这个错误。
 
@@ -75,4 +75,4 @@ with open("dify-turn.jsonl", encoding="utf-8") as stream:
     trace = create_importer("importer.dify.trace").convert(map(json.loads, stream))
 ```
 
-Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，工具状态会保留为 `incomplete`；要求完整轨迹的指标在该题返回 `undefined`。若要判定退款是否真的入账，可以单独对照业务系统记录的[最终状态](/evaluate/agent)。[样本字段约定](/evaluate/reference/fields)
+Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，工具状态会保留为 `incomplete`；要求完整轨迹的指标在该题返回 `undefined`。若要判定退款是否真的入账，可以单独对照业务系统记录的[最终状态](/evaluate/agent)。字段结构见[样本字段约定](/evaluate/reference/fields)。

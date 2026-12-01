@@ -3,9 +3,9 @@ title: 裁判提示词与语言
 description: 查看各项指标把哪些信息交给模型、每道题需要几次请求，以及如何用目标语言编写业务评分标准。
 ---
 
-> **适用版本**　按源码版编写。发行版 0.1.0 不含 `sql.semantic_equivalence`、`workflow.goal_completion` 和 `conversation.criteria`，其忠实度指标使用修订 1。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　按源码版编写。发行版 0.1.0 不含 `sql.semantic_equivalence`、`workflow.goal_completion` 和 `conversation.criteria`，其忠实度指标使用修订 1。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
-给一条回答打分，模型能看到哪些材料，取决于所选指标。忠实度裁判看回答和实际召回的证据；SQL 语义裁判看两条 SQL 和表结构；工具召回率直接比对运行记录，用不到模型。选择指标时，先确定你愿意把哪些信息当作判分依据。[完整指标和输入字段](/evaluate/reference/metrics)
+给一条回答打分，模型能看到哪些材料，取决于所选指标。忠实度裁判看回答和实际召回的证据；SQL 语义裁判看两条 SQL 和表结构；工具召回率直接比对运行记录，用不到模型。选择指标时，先确定你愿意把哪些信息当作判分依据。每项指标读取的字段见[完整指标和输入字段](/evaluate/reference/metrics)。
 
 ## 一条退货回答如何得到忠实度分数
 
@@ -16,11 +16,11 @@ description: 查看各项指标把哪些信息交给模型、每道题需要几�
 | 1. 拆分陈述 | 用户问题和系统回答 | 两条可核实的陈述：“签收 7 天内可退”“商家承担运费”。 |
 | 2. 核对证据 | 按原顺序拼接的检索文本，以及上一步的陈述列表 | 给两条陈述分别返回判定与理由。第一条有条款支持，第二条与条款相反。 |
 
-在这组判定下，得分是 `1 / 2 = 0.5`。结果的 `details["statements"]` 保留每条陈述、是否获支持以及理由。这个指标全程无需参考答案。如果第一步没提取出陈述，该题记为 `undefined / no_statements`，也就省去第二次请求。完整模板与代码见[两步提示词与计分实现](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/faithfulness.py)。[运行这道题](/evaluate/rag/quickstart)
+在这组判定下，得分是 `1 / 2 = 0.5`。结果的 `details["statements"]` 保留每条陈述、是否获支持以及理由。这个指标全程无需参考答案。如果第一步没提取出陈述，该题记为 `undefined / no_statements`，也就省去第二次请求。完整模板与代码见[两步提示词与计分实现](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/faithfulness.py)。可以[运行这道题](/evaluate/rag/quickstart)。
 
 ## 每个指标会请求几次裁判
 
-下表按**单条样本**计数，假定输入有效、缓存未命中，模型第一次就返回有效结果。令 `k` 为该题的检索文本数。嵌入请求另计。结构化输出重试、提前结束和评分缓存都会影响实际用量，可在取得分数后查看 `score.usage.generation` 和 `score.usage.embedding`。
+下表按**单条样本**计数，假定输入有效、缓存未命中，模型第一次就返回有效结果。令 `k` 为该题的检索文本数。嵌入请求另计。提前结束的条件和重试上限以[内置指标速查](/evaluate/reference/metrics)中各指标的“每样本调用”一行为准。结构化输出重试、提前结束和评分缓存都会影响实际用量，可在取得分数后查看 `score.usage.generation` 和 `score.usage.embedding`。
 
 | 指标（省略 `metric.` 前缀） | 生成请求 | 裁判依据 |
 | --- | ---: | --- |
@@ -43,8 +43,8 @@ description: 查看各项指标把哪些信息交给模型、每道题需要几�
 
 ## 用目标语言定义裁判标准
 
-样本原文、评分指令和裁判理由可以使用不同语言。评估日语客服时，可以保留日语对话，给 `metric.conversation.criteria` 写入日语业务准则，并在准则中要求用中文说明理由。自定义数值、类别裁判的 `criteria` 和五档量表的 `rubrics` 也支持这样编写。[按业务规则评分](/evaluate/runs/scoring-rules)
+样本原文、评分指令和裁判理由可以使用不同语言。评估日语客服时，可以保留日语对话，给 `metric.conversation.criteria` 写入日语业务准则，并在准则中要求用中文说明理由。自定义数值、类别裁判的 `criteria` 和五档量表的 `rubrics` 也支持这样编写。示例见[按业务规则评分](/evaluate/runs/scoring-rules)。
 
-内置指标目前使用各自固定的提示词。用中文填写 `criteria` 会替换业务判据，外围的结构化输出指引仍使用原模板；当前没有统一切换内置模板语言的参数。要连指令和示例一起换成目标语言，可在自定义指标插件中提供自己的提示词，通过 `LanguageModel` 调用裁判。[开发指标插件](/plugins/metrics)
+内置指标目前使用各自固定的提示词。用中文填写 `criteria` 会替换业务判据，外围的结构化输出指引仍使用原模板；当前没有统一切换内置模板语言的参数。要连指令和示例一起换成目标语言，可在自定义指标插件中提供自己的提示词，通过 `LanguageModel` 调用裁判。做法见[开发指标插件](/plugins/metrics)。
 
-比较不同系统的同一语言表现时，固定裁判模型、模板版本和评分标准。对于多语言题集，可以在样本里保留 `language` 列，分语言查看分数和覆盖率，并用有人工标注的目标语言样本核对裁判。分别核对各语言上裁判与人工判定的一致程度。[保存结果与分组统计](/evaluate/runs/results)
+比较不同系统的同一语言表现时，固定裁判模型、模板版本和评分标准。对于多语言题集，可以在样本里保留 `language` 列，分语言查看分数和覆盖率，并用有人工标注的目标语言样本核对裁判。分别核对各语言上裁判与人工判定的一致程度。分组方法见[保存结果与分组统计](/evaluate/runs/results)。

@@ -5,7 +5,7 @@ sidebar:
 description: 用一次退款任务的运行记录核对工具调用和最终业务状态。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有工具召回率、最终状态这两项指标和 Dify 运行器。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有工具召回率、最终状态这两项指标和 Dify 运行器。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 用户要求给订单退款。Agent 成功查询了订单，也成功提交了退款请求。验收时怎样区分“请求已经提交”和“订单已经退款”？可以用同一条样本分别给工具轨迹和订单状态评分。这两项指标都在本地计算，可以直接使用已有的运行记录。
 
@@ -62,7 +62,7 @@ print(row.task.status, row.task.output, row.metrics[metric.spec.id].value)
 
 自托管实例通过 `base_url="https://你的实例/v1"` 指定 API 地址。每道题默认开启新会话，需要追问时，将上一轮返回的 `conversation_id` 显式传入下一条样本，并沿用同一 `user`。题目里的 `inputs` 字典可用于传递应用定义的变量。评分参考值由评测端保管。
 
-只评回答时，运行器返回 `response` 和 `conversation_id`。创建时加上 `include_trace=True` 可同时返回这次运行的轨迹；还要查看工具输入和返回原文时，再设置 `include_content=True`。可用的过程指标取决于平台记录的工具状态。[Dify Agent 流式 API](https://docs.dify.ai/en/api-reference/guides/agent) · [导入其他框架的运行记录](/evaluate/agent/traces)
+只评回答时，运行器返回 `response` 和 `conversation_id`。创建时加上 `include_trace=True` 可同时返回这次运行的轨迹；还要查看工具输入和返回原文时，再设置 `include_content=True`。可用的过程指标取决于平台记录的工具状态。事件格式见 [Dify Agent 流式 API](https://docs.dify.ai/en/api-reference/guides/agent)，其他框架的日志见[导入其他框架的运行记录](/evaluate/agent/traces)。
 
 ## 还可以检查什么
 

@@ -3,7 +3,7 @@ title: 保存与比较结果
 description: 读回一次评测，按题比较两版应用的分数和输出，定位变差的答案。
 ---
 
-> **适用版本**　保存、读回和比较在发行版 0.1.0 与源码版均可；分组统计和重跑波动用到的分析器仅源码版提供。[两者的差别](/evaluate/installation#发行版与源码版的差别)
+> **适用版本**　保存、读回和比较在发行版 0.1.0 与源码版均可；分组统计、重跑波动和标注一致性用到的分析器仅源码版提供。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 要找出新版图书馆应用答错了哪些原先答对的题，可以对同一数据集使用相同的指标，把两次结果写入本地，再按 `case_id` 配对。下面的两版应用只在借期回答上有差别，整个示例可离线运行。
 
@@ -95,3 +95,59 @@ print(scores["compared"], scores["max_range"], scores["unstable_cases"])  # 2 0.
 分析器核对共有样本的输入指纹和共有指标的评分配置。只有每次都成功取得数值分数的题才计入 `compared`。本例两题的最大波动为零；有波动时，`unstable_cases` 列出对应的题目 ID。
 
 要比较两版**业务提示词**，在应用中分别使用各自的提示词，用 `@experiment(metadata={"prompt_version": "v1"})` 等标记版本。保持题目、参考答案和裁判配置一致，按上例调用 `compare_experiments(old, new)`，先读胜平负，再逐题查看回答与分差。
+
+## 核对裁判与人工标注是否一致
+
+用裁判模型打分之前，先在一批有人工标注的样本上看它和人的判断差多少。把人工分数放进样本的一列，`analyzer.agreement.with_labels` 会统计指标分数落在人工分数容差之内的比例。下面用本地的完全匹配指标演示，换成裁判指标时写法相同。
+
+```python
+from tallyjudge import Dataset, Evaluator, create_analyzer, create_metric
+
+cases = Dataset.from_records([
+    {"case_id": "a", "response": "周一", "reference": "周一", "human_score": 1},
+    {"case_id": "b", "response": "每周一", "reference": "周一", "human_score": 1},
+    {"case_id": "c", "response": "周二", "reference": "周一", "human_score": 0},
+])
+metric = create_metric("metric.text.exact_match")
+run = Evaluator([metric]).run(cases)
+
+analyzer = create_analyzer(
+    "analyzer.agreement.with_labels", metric=metric.spec.id, field="human_score"
+)
+report = analyzer.analyze([run])["runs"][0]
+print(report["compared"], report["agreed"], report["agreement"], report["disagreements"])
+```
+
+```text
+3 2 0.6666666666666666 ['b']
+```
+
+三道题都有分数和标签，两道一致。`b` 的回答多了一个“每”字，人工认为答对，完全匹配给了零分，这类分歧正是换用裁判指标的理由。`metric` 填结果键，`field` 填人工分数所在的列。分数是 1～5 级量表时，用 `tolerance=1` 把相差一级也算作一致。报告里还有 `mean_absolute_error`。运行必须保留了原始输入，标签不是数字的题不参与比较。
+
+## 记录运行过程的事件
+
+要事后查看每一步何时开始、是否命中缓存、发了几次模型请求，给 `Evaluator` 传入事件接收器。事件里只有运行 ID、题目 ID、结果键、状态和用量，不含样本、提示词和回答内容。
+
+```python
+import json
+from pathlib import Path
+
+from tallyjudge import Dataset, Evaluator, create_event_sink, create_metric
+
+cases = Dataset.from_records([{"case_id": "a", "response": "周一", "reference": "周一"}])
+sink = create_event_sink("event.local.jsonl", root="events")
+run = Evaluator([create_metric("metric.text.exact_match")], event_sink=sink).run(cases)
+
+for line in Path("events", f"events-{run.run_id}.jsonl").read_text(encoding="utf-8").splitlines():
+    event = json.loads(line)
+    print(event["sequence"], event["kind"], event["case_id"], event["status"])
+```
+
+```text
+1 run_started None running
+2 step_started a running
+3 step_finished a success
+4 run_finished None completed
+```
+
+每次运行写一个 `events-<run_id>.jsonl`。调用模型的指标还会产生 `request_started` 等请求事件，缓存命中时产生 `cache_hit`。`run.events_complete` 为 `True` 表示这次运行的事件已全部写出。要把同样的事件送进 MLflow，安装 `mlflow` 扩展后改用 `event.mlflow.tracking`，参数见[内置插件清单](/evaluate/reference/plugins#事件接收器)。

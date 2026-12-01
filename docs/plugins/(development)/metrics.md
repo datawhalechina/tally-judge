@@ -3,7 +3,7 @@ title: 开发自定义指标
 description: 用答案长度比实现一个可配置的指标，再将同样的接口用于模型裁判。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk`。[安装源码版](/evaluate/installation#从源码运行)
+> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk`。需要先[安装源码版](/evaluate/installation#从源码运行)。
 
 下面的指标计算回答与参考答案的字符数之比。它适合检查摘要是否明显过长或过短。长度接近只说明篇幅相似，无法判断答案是否正确。把下面的代码放入 `tallyjudge_length_ratio/metric.py`，可直接用于下一节的安装示例。
 
