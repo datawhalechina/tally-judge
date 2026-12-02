@@ -27,9 +27,27 @@ async def make_testset(chunks, judge):
 
 `judge` 是已配置的语言模型。调用 `testset = await make_testset(chunks, judge)` 后，`testset.to_records()` 给出成功生成的记录。每条记录都有问题 `user_input`、参考答案 `reference`、出题所用的原文 `reference_contexts` 和对应的 `reference_context_ids`。单跳生成器每个切片最多尝试一次，这里最多两题。若实际题数较少，用 `testset.candidates` 查看每次尝试及其错误。可运行的脚本见[完整出题示例](/examples/rag_generate_testset.py)。
 
-首次生成题集时，可以逐题对照原文，检查问题能否回答、参考答案是否受原文支持。确认后复用同一份题集，比较不同检索器或回答模型。
+把生成的记录逐行保存为 UTF-8 JSONL，再逐题核对问题、参考答案和证据。保存整条记录会保留已有的 `case_id` 和参考字段。审核时可以修订答案或删除不合用的题；保留下来的题沿用原 ID。
+
+```python
+import json
+
+with open("returns-testset.jsonl", "w", encoding="utf-8") as stream:
+    for record in testset.to_records():
+        print(json.dumps(record, ensure_ascii=False), file=stream)
+```
 
 ## 2. 接入实际检索和作答
+
+下次评测时，从审核后的同一份文件读回题集。这样更换检索器或回答模型时，能用相同的题目和证据逐题比较。
+
+```python
+import json
+from tallyjudge import Dataset
+
+with open("returns-testset.jsonl", encoding="utf-8") as stream:
+    dataset = Dataset.from_records(json.loads(line) for line in stream if line.strip())
+```
 
 下面的 `ask(question)` 是你提供的异步函数。它接收一个问题字符串，用自己的索引检索，再根据命中片段作答，返回包含以下三个字段的字典。
 
@@ -57,7 +75,7 @@ async def score_testset(dataset, ask, judge):
     )
 ```
 
-在同一个异步入口中调用 `run = await score_testset(testset.to_dataset(), ask, judge)`。实验把原题的参考字段和 `ask` 的返回值配在一起评分。只把问题传给 `ask`，这样即使检索漏掉出题用的切片，也能看到这次漏召回对回答的影响。手头只有现成的检索文本时，可以用它们生成回答，再评测回答质量。可运行的脚本见[根据已召回片段作答的示例](/examples/rag_answer_then_score.py)。
+在异步入口中调用 `run = await score_testset(dataset, ask, judge)`。实验把原题的参考字段和 `ask` 的返回值配在一起评分。只把问题传给 `ask`，这样即使检索漏掉出题用的切片，也能看到这次漏召回对回答的影响。手头只有现成的检索文本时，可以用它们生成回答，再评测回答质量。可运行的脚本见[根据已召回片段作答的示例](/examples/rag_answer_then_score.py)。
 
 ## 3. 如何读分数
 

@@ -55,7 +55,7 @@ python -c "import sys, tallyjudge; print(sys.executable); print(tallyjudge.__fil
 | `ClientLoopError: This model's client is bound to another event loop` | OpenAI 兼容适配器在首次请求时绑定事件循环。重复调用 `score()`、`Evaluator.run()` 或 `asyncio.run()` 时，复用同一适配器可能从另一个循环发送请求。 | 在 `async def main()` 中创建客户端和模型，完成所有异步调用后关闭客户端。脚本只调用一次 `asyncio.run(main())`，Notebook 可直接 `await main()`。 |
 | `EvaluationAborted` | 设置了 `failure_policy="raise"`，有步骤失败或超时。 | 从 `exc.partial_result` 读已完成的部分。要记录失败并继续，使用默认的 `"record"`。 |
 | 运行迟迟不结束 | 默认不设步骤时限，某个应用调用或请求一直在等待。 | 设置 `ExecutionConfig(timeout=...)`，同时给 HTTP 或模型客户端设置请求超时。 |
-| `run_status` 为 `stopped` | 超时的同步函数在 `cleanup_timeout` 内没有退出。 | 看 `run.cleanup_warnings` 找到样本，给函数里的阻塞调用加超时。 |
+| `run_status` 为 `stopped`，`stop_reason` 为 `cleanup_timeout` | 步骤超时后仍无法退出，例如同步调用一直阻塞，或异步指标捕获了 `CancelledError` 后继续运行。 | 默认记录策略会返回部分结果。查看 `run.cleanup_warnings` 定位步骤；给阻塞调用设置超时，异步函数在必要的清理完成后重新抛出取消异常。 |
 
 在 `main()` 中，单条评分用 `await metric.ascore_inputs(inputs)`，其中 `inputs` 是指标输入字段组成的字典。批量评测用 `await evaluator.arun(dataset)`，直接生成嵌入用 `await embedder.aembed_texts(texts)`。
 

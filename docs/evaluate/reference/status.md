@@ -66,14 +66,22 @@ description: 从整次运行、单条样本和单项评分三个层次读结果�
 
 `run.run_status` 说明调度怎样结束，`run.stop_reason` 给出提前结束的原因。
 
-| `run_status` | `stop_reason` | 含义 |
-| --- | --- | --- |
-| `completed` | `None` | 调度走完全部步骤。其中可以有失败或无定义的分数。 |
-| `aborted` | `failure_policy` | `failure_policy="raise"` 时有步骤出现 `error` 或 `timeout`。 |
-| `aborted` | `client_loop` | 模型客户端被用在了另一个事件循环里，常见于用同一个模型对象连续调用两次同步的 `run()`。改为在一个 `asyncio.run(main())` 中创建客户端并 `await ...arun(...)`。 |
-| `aborted` | `internal_error` | 调度过程出现未处理异常。 |
-| `cancelled` | `external_cancel` | 调用方取消了这次运行，例如取消了 `arun` 所在的任务。 |
-| `stopped` | `cleanup_timeout` | 超时或取消的步骤在 `cleanup_timeout` 内没有退出，调度不再安排新步骤。受影响的样本列在 `run.cleanup_warnings`。 |
-| `running` | `None` | 只出现在 `RunCollector.snapshot()` 取得的运行中快照里。 |
+| `run_status` | `stop_reason` | 含义 | 在 Python 中取得结果 |
+| --- | --- | --- | --- |
+| `completed` | `None` | 调度走完全部步骤，其中可以有失败或无定义的分数。 | `run()` 或 `await arun()` 返回结果。 |
+| `stopped` | `cleanup_timeout` | 在 `failure_policy="record"` 下，超时的步骤在清理时限内仍未退出。调度停止，未开始的指标保持 `not_started`。 | 正常返回部分结果。用 `run.cleanup_warnings` 定位未退出的步骤。 |
+| `aborted` | `failure_policy` | `failure_policy="raise"` 时有步骤出现 `error` 或 `timeout`。 | 捕获 `EvaluationAborted`，从 `exc.partial_result` 读取。 |
+| `aborted` | `client_loop` | 模型客户端被用在了另一个事件循环里。将客户端的创建和各次 `await ...arun(...)` 放在同一个异步入口中。 | 抛出原异常，用收集器读取快照。 |
+| `aborted` | `internal_error` | 调度过程中出现未处理异常。 | 抛出原异常，用收集器读取快照。 |
+| `cancelled` | `external_cancel` | 调用方取消了这次运行，例如取消了 `arun` 所在的任务。 | 取消向调用方传播，用收集器读取快照。 |
+| `running` | `None` | 调度仍在进行。 | 用收集器读取当前快照。 |
 
-提前结束的运行都以异常收场。`failure_policy` 中止时抛出 `EvaluationAborted`，已完成的部分在 `exc.partial_result`。`client_loop`、`internal_error` 和外部取消抛出原始异常，这时要事先给 `run(..., collector=RunCollector())` 传入收集器，再用 `collector.snapshot()` 取回部分结果。失败策略与超时单位见 [Python API](/evaluate/reference/api)。
+默认记录策略下，单个指标超时后若能及时退出，调度会继续。要求整批跑完时，先检查返回结果，再读取均分：
+
+```python
+run = evaluator.run(dataset)
+if run.run_status == "stopped":
+    raise RuntimeError(f"评测提前停止：{run.stop_reason}，{run.cleanup_warnings}")
+```
+
+需要在原异常或取消传播后读取部分结果时，提前创建 `collector = RunCollector()` 并传给 `evaluator.run(dataset, collector=collector)` 或异步入口，再调用 `collector.snapshot()`。失败策略与超时单位见 [Python API](/evaluate/reference/api)。

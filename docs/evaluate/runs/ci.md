@@ -15,13 +15,13 @@ description: 读取运行 JSON 检查覆盖率和均分，与基线逐题比较�
 tallyjudge suite run suite.toml --store runs > run.json
 ```
 
-把下面的脚本保存为 `check_run.py`。`THRESHOLDS` 的键是 Suite 中 `[metrics.<名称>]` 的名称，每个指标可以分别规定覆盖率和均分的下限。
+把下面的脚本保存为 `check_run.py`。`THRESHOLDS` 的键对应 Suite 的指标绑定名。用 `min_coverage` 设覆盖率下限；精确匹配等分数越高越好的指标设 `min_mean`，噪声敏感度等越低越好的指标设 `max_mean`。
 
 ```python
 import json
 import sys
 
-THRESHOLDS = {"exact": {"coverage": 1.0, "mean": 0.9}}
+THRESHOLDS = {"exact": {"min_coverage": 1.0, "min_mean": 0.9}}
 
 with open(sys.argv[1], encoding="utf-8") as stream:
     run = json.load(stream)
@@ -29,15 +29,17 @@ with open(sys.argv[1], encoding="utf-8") as stream:
 problems = []
 if run["run_status"] != "completed":
     problems.append(f"run_status={run['run_status']} stop_reason={run['stop_reason']}")
-for key, minimum in THRESHOLDS.items():
+for key, limits in THRESHOLDS.items():
     summary = run["summary"][key]
-    for field, floor in minimum.items():
-        value = summary[field]
-        if value is None or value < floor:
-            problems.append(f"{key}.{field}={value}，低于 {floor}")
-    failed = {s: n for s, n in summary["status_counts"].items() if n and s != "success"}
-    if failed:
-        problems.append(f"{key} 未得分的样本：{failed}")
+    coverage, mean = summary["coverage"], summary["mean"]
+    if coverage is None or coverage < limits["min_coverage"]:
+        problems.append(f"{key}.coverage={coverage}，状态计数：{summary['status_counts']}")
+    if mean is None:
+        problems.append(f"{key} 无可用均分")
+    elif "min_mean" in limits and mean < limits["min_mean"]:
+        problems.append(f"{key}.mean={mean}，低于 {limits['min_mean']}")
+    elif "max_mean" in limits and mean > limits["max_mean"]:
+        problems.append(f"{key}.mean={mean}，高于 {limits['max_mean']}")
 
 for line in problems:
     print(line, file=sys.stderr)
@@ -50,7 +52,7 @@ python check_run.py run.json
 
 教程里的两条样本一对一错，均分是 0.5。脚本向标准错误输出 `exact.mean=0.5，低于 0.9`，以退出码 `1` 结束。把门槛改成 `0.5` 后退出码为 `0`。
 
-先看覆盖率再看均分。均分只统计有效分数，覆盖率下降时均分可能反而升高。两者的分母见[结果与状态码](/evaluate/reference/status#汇总分母)。
+均分只统计有效分数，覆盖率下降时均分可能反而升高。若业务允许部分样本无定义，可将 `min_coverage` 设为 `0.90`。20 题有 19 题获有效分时，覆盖率为 95%，达到该门槛。若业务要求出现任一 `error` 就失败，可另外检查 `summary["status_counts"].get("error", 0)`。两者的分母见[结果与状态码](/evaluate/reference/status#汇总分母)。
 
 ## 与基线逐题比较
 

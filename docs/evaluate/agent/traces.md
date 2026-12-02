@@ -46,14 +46,26 @@ print(scores[arguments.spec.id].details)    # {'unmatched': ['submit_refund']}
 
 ## 手头是其他格式时
 
-| 已有记录 | 导入入口 | 评分时可用的信息 |
-| --- | --- | --- |
-| LangChain v2 事件 | `create_importer("importer.langchain.trace", include_content=True).convert(events)` | 要核对工具参数和返回内容时开启 `include_content`。 |
-| Deep Agents 的 LangChain v2 事件 | `create_importer("importer.deepagents.trace").convert(events)` | 保留已记录的父子调用。要比较子 Agent 内部动作，事件源必须包含这些子调用。 |
-| Dify Agent 单轮流式事件 | `create_importer("importer.dify.trace").convert(events)` | 传入按顺序解码为字典的事件。默认省略参数和返回原文，设置 `include_content=True` 可保留相关内容。 |
-| 使用 OpenInference 属性的 OTLP JSON | `create_importer("importer.otlp.openinference").convert(export)` | 从一次导出的轨迹中读取层级、工具和模型步骤，以及已记录的时间和 token 数。 |
+用 `create_importer(插件ID).convert(source)` 导入已有记录。按原始格式选择 `source`，再按返回类型接入评分。
 
-这些入口都返回 `WorkflowTrace`，用 `trace.model_dump(mode="json")` 即可接入上面的评分代码。
+| 原始格式 | 插件 ID | 传给 `convert` 的输入 | 返回类型 |
+| --- | --- | --- | --- |
+| 逐步记录的 JSONL | `importer.jsonl.trace` | 一次运行的日志文件路径，如上面的 `refund-42.jsonl` | `WorkflowTrace` |
+| LangChain v2 | `importer.langchain.trace` | 一次运行的事件字典序列 | `WorkflowTrace` |
+| Deep Agents 的 LangChain v2 事件 | `importer.deepagents.trace` | 一次运行的事件字典序列，含要核对的子调用 | `WorkflowTrace` |
+| Dify Agent 单轮流式事件 | `importer.dify.trace` | 按顺序解码为字典的事件 | `WorkflowTrace` |
+| 带 OpenInference 属性的 OTLP JSON | `importer.otlp.openinference` | 含单条轨迹的 OTLP 导出字典 | `WorkflowTrace` |
+| ATIF 轨迹 | `importer.atif.trajectory` | 单条轨迹的 JSON 文件路径或字典 | `WorkflowTrace` |
+| Inspect AI 评测日志 | `importer.inspect.log` | 含 `samples` 的 JSON 文件路径或字典 | `list[dict]`，每个样本一条记录 |
+
+拿到 `WorkflowTrace` 后，像上面的退款示例一样，用 `trace.model_dump(mode="json")` 填入样本的 `trace` 字段。Inspect AI 的返回值已经包含 `case_id`、`response` 和 `trace`，可直接创建数据集。用 Inspect 日志核对工具参数时，设置 `include_content=True`，再按 `case_id` 将验收样本里的 `expected_calls` 加入对应记录。
+
+```python
+from tallyjudge import Dataset, create_importer
+
+records = create_importer("importer.inspect.log", include_content=True).convert("inspect.json")
+dataset = Dataset.from_records(records)
+```
 
 对于 Deep Agents，可以在自己的应用中收集一次调用的 v2 事件并直接评分。若日志里有子 Agent 名称和委派 ID，`step.agent_id` 标明执行者，`step.attributes["deepagents.delegation_call_id"]` 对应父 Agent 的 `task` 工具调用的 `call_id`。
 

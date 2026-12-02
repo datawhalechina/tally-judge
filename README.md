@@ -12,7 +12,7 @@ TallyJudge 是一个评测 LLM 应用的 Python 库。它提供一个依赖很�
 ## 安装
 
 首次使用可从[安装指南](https://datawhalechina.github.io/tally-judge/evaluate/installation/)和[第一个离线示例](https://datawhalechina.github.io/tally-judge/evaluate/quickstart/)开始。
-在使用 Python 3.12 或更高版本的 uv 项目中，从 PyPI 添加 TallyJudge。
+在使用 Python 3.12 或更高版本的 uv 项目中，用以下命令添加 TallyJudge。
 
 ```bash
 uv add tallyjudge
