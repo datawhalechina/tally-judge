@@ -8,6 +8,8 @@ const inter = {
   ],
 };
 
+const repository = "https://github.com/datawhalechina/tally-judge";
+
 const products = [
   { label: "评测", path: "/evaluate" },
   { label: "插件", path: "/plugins" },
@@ -27,7 +29,87 @@ export default defineConfig({
   navigation: {
     // Tabs scope the page tree and pagination; the header dropdown switches products.
     tabs: products,
-    sidebar: { display: "flat" },
+    sidebar: {
+      display: "flat",
+      items: [
+        "/",
+        {
+          label: "插件",
+          root: "/plugins",
+          items: [
+            "/plugins",
+            {
+              label: "插件使用",
+              root: "/plugins/usage",
+              items: ["/plugins/usage", "/plugins/usage/agents"],
+            },
+            {
+              label: "插件开发",
+              items: [
+                "/plugins/sdk",
+                "/plugins/metrics",
+                "/plugins/model-adapters",
+                "/plugins/registration-and-tests",
+              ],
+            },
+          ],
+        },
+        {
+          label: "评测",
+          root: "/evaluate",
+          items: [
+            "/evaluate",
+            "/evaluate/installation",
+            "/evaluate/quickstart",
+            "/evaluate/evaluation-flow",
+            {
+              label: "评测场景",
+              items: [
+                {
+                  label: "RAG 评测",
+                  display: "group",
+                  items: ["/evaluate/rag/quickstart", "/evaluate/rag/metrics", "/evaluate/rag/workflow"],
+                },
+                {
+                  label: "Agent 评测",
+                  display: "group",
+                  items: ["/evaluate/agent", "/evaluate/agent/traces"],
+                },
+                "/evaluate/text2sql",
+              ],
+            },
+            {
+              label: "运行与比较",
+              items: [
+                "/evaluate/runs/applications",
+                "/evaluate/runs/scoring-rules",
+                "/evaluate/runs/suites",
+                "/evaluate/runs/results",
+                "/evaluate/runs/cache-and-retry",
+                "/evaluate/runs/ci",
+              ],
+            },
+            {
+              label: "使用参考",
+              items: [
+                "/evaluate/reference/fields",
+                "/evaluate/reference/metrics",
+                "/evaluate/reference/plugins",
+                "/evaluate/reference/status",
+                "/evaluate/reference/api",
+                "/evaluate/reference/cli",
+                "/evaluate/reference/suite-config",
+                "/evaluate/reference/runners",
+                "/evaluate/reference/judge-prompts",
+                "/evaluate/reference/glossary",
+                "/evaluate/reference/ragas",
+              ],
+            },
+            { label: "使用帮助", items: ["/evaluate/troubleshooting"] },
+          ],
+        },
+      ],
+    },
     selectors: [
       {
         kind: "product",
@@ -51,7 +133,10 @@ export default defineConfig({
   toc: { minHeadingLevel: 2, maxHeadingLevel: 2 },
   github: { owner: "datawhalechina", repo: "tally-judge", dir: "docs" },
   footer: {
-    links: [{ label: "报告文档问题", href: "https://github.com/datawhalechina/tally-judge/issues" }],
+    links: [
+      { label: "Apache 2.0 许可证", href: `${repository}/blob/main/LICENSE` },
+      { label: "问题反馈", href: `${repository}/issues` },
+    ],
   },
   seo: { og: { enabled: false } },
   ai: {
