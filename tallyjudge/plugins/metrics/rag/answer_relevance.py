@@ -10,6 +10,7 @@ from tallyjudge.plugins._vectors import unit_vector
 from tallyjudge.plugins.metrics._cosine import embedding_vectors
 from tallyjudge.plugins.metrics._judge import ModelJudge
 from tallyjudge.plugins.metrics.rag._inputs import required_text_inputs
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.errors import ModelOutputError
 from tallyjudge.sdk.gate import gated
 from tallyjudge.sdk.metrics import MetricSpec
@@ -77,7 +78,7 @@ Examples of noncommittal answers: "I don't know", "I'm not sure", "It depends"."
     ]
 
 
-class AnswerRelevanceConfig(BaseModel):
+class AnswerRelevanceConfig(EmptyConfig):
     strictness: int = Field(default=3, gt=0)
 
 
@@ -99,9 +100,7 @@ class AnswerRelevanceMetric(ModelJudge):
     def __init__(
         self, llm: LanguageModel, embeddings: EmbeddingModel, strictness: int = 3
     ):
-        config = AnswerRelevanceConfig.model_validate(
-            {"strictness": strictness}, strict=True
-        )
+        config = AnswerRelevanceConfig(strictness=strictness)
         super().__init__(llm)
         self.embeddings = gated(embeddings)
         self.strictness = config.strictness

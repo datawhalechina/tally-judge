@@ -5,11 +5,11 @@ verdict. Revision 1 matches verdicts by position, as in the archive. Revision 2
 matches the original statement text and its occurrence among duplicates.
 """
 
-from collections import defaultdict, deque
 from typing import Any, Literal
 
 from tallyjudge.plugins.metrics._judge import ModelJudge, binary_verdict
 from tallyjudge.plugins.metrics.rag._inputs import required_text_inputs
+from tallyjudge.plugins.metrics.rag._nli import match_statement_indices
 from tallyjudge.plugins.metrics.rag._noise_prompts import (
     nli_statement_prompt,
     output_models,
@@ -85,17 +85,14 @@ class NoiseSensitivityMetric(ModelJudge):
                 i for i, item in enumerate(verdicts) if binary_verdict(item.verdict)
             }
 
-        positions: dict[str, deque[int]] = defaultdict(deque)
-        for i, statement in enumerate(statements):
-            positions[statement].append(i)
-        supported = set()
-        for item in verdicts:
-            if not positions[item.statement]:
-                raise ModelOutputError("verdict_statement_mismatch")
-            i = positions[item.statement].popleft()
-            if binary_verdict(item.verdict):
-                supported.add(i)
-        return supported
+        indices = match_statement_indices(
+            statements, (item.statement for item in verdicts)
+        )
+        return {
+            index
+            for index, item in zip(indices, verdicts, strict=True)
+            if binary_verdict(item.verdict)
+        }
 
     async def ascore(
         self,

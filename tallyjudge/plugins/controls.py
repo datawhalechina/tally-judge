@@ -1,4 +1,4 @@
-"""Dataset fields reserved for questions and evaluation labels."""
+"""Dataset fields protected by the built-in evaluation and optimization workflows."""
 
 CONTROL_FIELDS = ("user_input", "reference", "rubrics")
 CONTROL_PREFIXES = ("reference_", "expected_", "forbidden_")

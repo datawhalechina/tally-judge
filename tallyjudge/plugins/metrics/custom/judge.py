@@ -27,7 +27,7 @@ from tallyjudge.sdk.results import MetricResult
 
 
 class JudgeConfig(BaseModel):
-    model_config = ConfigDict(strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True)
     criteria: str = Field(min_length=1)
     strictness: int = Field(default=1, gt=0)
 

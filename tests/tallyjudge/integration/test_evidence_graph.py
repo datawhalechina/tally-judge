@@ -338,6 +338,25 @@ def test_framework_documents_with_real_graph_algorithms():
 
 
 @pytest.mark.asyncio
+async def test_similarity_graph_keeps_zero_vector_chunks_as_isolated_nodes(client):
+    from tallyjudge import create_embedding_model
+    from tallyjudge.plugins.synthesis.graph import build_similarity_graph
+
+    chunks = [
+        {"chunk_id": key, "document_id": "doc", "text": key}
+        for key in ("first", "zero", "last")
+    ]
+    embeddings = create_embedding_model(
+        "embedding.openai_compatible.embeddings", client=client, model="embed"
+    )
+    client.embedding_reply([(0, [1.0, 0.0]), (1, [0.0, 0.0]), (2, [2.0, 0.0])])
+    graph = await build_similarity_graph(chunks, embeddings=embeddings, threshold=0.0)
+    assert graph.chunks == tuple(chunks)
+    assert graph.relations == (("first", "last"),)
+    assert graph.embedding_usage.requests == 1
+
+
+@pytest.mark.asyncio
 async def test_similarity_transform_and_persona(client):
     from tallyjudge import create_embedding_model
     from tallyjudge.plugins.synthesis.graph import build_similarity_graph

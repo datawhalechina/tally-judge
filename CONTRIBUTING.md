@@ -48,7 +48,8 @@ uv run python tests/tallyjudge/installation/test_installation.py --wheel-dir <�
 ## 改动的写法
 
 - 一次提交围绕一个可解释的行为或边界。改名和评分公式的变化分开提交。
-- 遵守分层。`tallyjudge.sdk` 是插件可以导入的内部模块（合成、优化两类插件另从各自能力包的 `contract` 模块导入契约），它自己不导入包内其他模块；`tallyjudge.engine` 只导入 `sdk`；`tallyjudge.plugins` 只导入 `sdk`，其中优化器因为要驱动评测运行，可以另外导入 `engine`。`sdk` 和 `engine` 里不出现 `user_input` 这类领域字段名。这些规则由 `tests/tallyjudge/contracts/test_layering.py` 检查。
+- 插件从 `tallyjudge.sdk` 导入公共类型，合成与优化的领域契约由各自能力包的 `contract` 模块提供。`sdk` 是最底层，`engine` 和 `registry` 分别依赖 `sdk`。在插件中，只有优化驱动 `optimization/_experiment.py` 可以导入引擎的执行配置和任务调度函数。
+- `api` 负责组装引擎与注册表。它使用的插件入口限定为函数指标、合成与优化契约，以及 `tallyjudge.plugins.controls` 提供的数据集字段保护规则。该规则供评测和优化共用，SDK 与引擎通过回调使用它。具体的跨层导入许可见 `tests/tallyjudge/contracts/test_layering.py`。
 - 新增内置插件时，在 README 里写出它的插件 ID，`test_readme_examples.py` 会检查每个已注册的 ID 都出现过。
 - 修改公开行为时，同步更新 docstring、行为测试和 README。
 - 新增校验、默认值、异常处理或运行状态时，说明它对应的用户行为和负责的模块。

@@ -1,15 +1,26 @@
 import subprocess
 import sys
+from importlib.metadata import PackageNotFoundError, distribution
+from pkgutil import resolve_name
 
 import pytest
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
-from tallyjudge import MetricResult
+from tallyjudge import (
+    MetricResult,
+    create_cache_backend,
+    create_embedding_model,
+    create_event_sink,
+    create_language_model,
+    create_metric,
+    create_storage_backend,
+)
 from tallyjudge.plugins.metrics.text.exact_match import ExactMatchMetric
 from tallyjudge.plugins.metrics.text.string_presence import StringPresenceMetric
-from tallyjudge.registry import PluginRegistry, PluginSpec
+from tallyjudge.registry import PluginRegistry, PluginSpec, registry
 from tallyjudge.registry.builtins import BUILTINS
 from tallyjudge.registry.registry import KINDS
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.errors import PluginError
 from tallyjudge.sdk.metrics import Metric, MetricBase, MetricSpec
 
@@ -24,10 +35,103 @@ def registry_kinds():
     return list(PluginRegistry(BUILTINS).kinds())
 
 
+def test_builtin_configuration_is_strict_and_rejects_unknown_fields():
+    for spec in BUILTIN_PLUGINS:
+        assert isinstance(spec.factory, str)
+        config = getattr(resolve_name(spec.factory), "Config", EmptyConfig)
+        assert config.model_config.get("strict") is True, spec.id
+        assert config.model_config.get("extra") == "forbid", spec.id
+
+
+@pytest.mark.parametrize(
+    "plugin_id,settings",
+    [
+        ("metric.conversation.criteria", {"criteria": 1}),
+        ("metric.custom.numeric", {"criteria": "quality", "strictness": True}),
+        ("metric.custom.categorical", {"criteria": "quality", "labels": [1]}),
+        ("metric.custom.rubric_with_reference", {"rubrics": {"a": 1}}),
+        ("metric.custom.rubric_without_reference", {"rubrics": []}),
+        ("metric.data.table_comparison", {"mode": "invalid"}),
+        ("metric.rag.answer_accuracy", {"max_retries": True}),
+        ("metric.rag.answer_correctness", {"beta": True}),
+        ("metric.rag.answer_relevance", {"strictness": "3"}),
+        ("metric.rag.context_precision_with_reference", {"concurrency": True}),
+        ("metric.rag.context_precision_without_reference", {"concurrency": "4"}),
+        ("metric.rag.context_relevance", {"max_retries": "5"}),
+        ("metric.rag.factual_correctness", {"beta": True}),
+        ("metric.rag.faithfulness", {"revision": 2}),
+        ("metric.rag.noise_sensitivity", {"revision": 2}),
+        ("metric.rag.response_groundedness", {"max_retries": False}),
+        ("metric.retrieval.text_context_precision", {"threshold": "0.5"}),
+        ("metric.retrieval.text_context_recall", {"threshold": True}),
+        ("metric.text.semantic_similarity", {"threshold": True}),
+        ("metric.text.string_similarity", {"distance_measure": 1}),
+    ],
+)
+def test_invalid_metric_settings_are_rejected_by_describe_and_create(
+    plugin_id, settings, client
+):
+    spec = registry.spec(plugin_id)
+    for name in spec.required_distributions:
+        try:
+            distribution(name)
+        except PackageNotFoundError:
+            pytest.skip(f"{plugin_id} requires {name}")
+    models = {
+        "language_model": create_language_model(
+            "model.openai_compatible.chat_completions", client=client, model="test"
+        ),
+        "embedding_model": create_embedding_model(
+            "embedding.openai_compatible.embeddings", client=client, model="test"
+        ),
+    }
+    dependencies = {name: models[kind] for name, kind in spec.dependencies.items()}
+    for options, message in (
+        (settings, "Invalid plugin configuration"),
+        ({"unknown_option": 1}, "Unknown plugin configuration fields"),
+    ):
+        with pytest.raises(PluginError, match=message):
+            registry.describe(plugin_id, **options)
+        with pytest.raises(PluginError, match=message):
+            create_metric(plugin_id, **dependencies, **options)
+    assert not client.calls
+
+
+@pytest.mark.parametrize(
+    "plugin_id,create,settings",
+    [
+        ("storage.local.jsonl", create_storage_backend, {"root": b"runs"}),
+        ("event.local.jsonl", create_event_sink, {"root": b"runs"}),
+        (
+            "cache.local.sqlite",
+            create_cache_backend,
+            {"path": ":memory:", "namespace": b"a"},
+        ),
+    ],
+)
+def test_local_backend_settings_are_checked_by_factory_and_constructor(
+    plugin_id, create, settings
+):
+    factory = registry.spec(plugin_id).factory
+    assert isinstance(factory, str)
+    constructor = resolve_name(factory)
+    with pytest.raises(ValidationError):
+        constructor(**settings)
+    with pytest.raises(PluginError, match="Invalid plugin configuration"):
+        create(plugin_id, **settings)
+    with pytest.raises(TypeError, match="unknown_option"):
+        constructor(**settings, unknown_option=True)
+    with pytest.raises(PluginError, match="Unknown plugin configuration fields"):
+        create(plugin_id, **settings, unknown_option=True)
+
+
 def test_lazy_list_describe_and_construct_in_fresh_process():
     code = """
 import sys
+from tallyjudge import Evaluator, Suite
+from tallyjudge.cli import main
 from tallyjudge.registry import registry
+assert main(['metrics', 'list']) == 0
 assert {spec.id for spec in registry.list(kind='synthesis')} == {
     'synthesis.testset.single_hop', 'synthesis.testset.multi_hop', 'synthesis.testset.mixed', 'synthesis.testset.rag',
 }

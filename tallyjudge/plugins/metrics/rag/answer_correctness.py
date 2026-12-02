@@ -5,11 +5,14 @@ denominators and zero-norm embeddings have explicit reasons instead of fallback 
 """
 
 import math
-from typing import Any
+from typing import Annotated, Any
+
+from pydantic import BeforeValidator
 
 from tallyjudge.plugins.metrics._cosine import embedding_cosine
 from tallyjudge.plugins.metrics._judge import ModelJudge
 from tallyjudge.plugins.metrics.rag._correctness_prompt import prompt
+from tallyjudge.plugins.metrics.rag._statement_prompt import generate_statements
 from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.errors import UndefinedScore
 from tallyjudge.sdk.gate import gated
@@ -21,17 +24,21 @@ from tallyjudge.sdk.results import MetricResult
 type Weights = tuple[float, float] | list[float]
 
 
+def _float_beta(value: object) -> float:
+    if not isinstance(value, float):
+        raise ValueError("beta must be a float")
+    return value
+
+
 class AnswerCorrectnessConfig(EmptyConfig):
     model_config = {"allow_inf_nan": False}
 
     weights: Weights = (0.75, 0.25)
-    beta: float | int = 1.0
+    beta: Annotated[float, BeforeValidator(_float_beta)] = 1.0
 
     def model_post_init(self, context: Any) -> None:
         if len(self.weights) != 2 or min(self.weights) < 0 or max(self.weights) == 0:
             raise ValueError("Supply two nonnegative weights with a positive sum")
-        if not isinstance(self.beta, float):
-            raise ValueError("beta must be a float")
 
 
 def _weight_shares(weights: Weights) -> tuple[float, float]:
@@ -63,9 +70,7 @@ class AnswerCorrectnessMetric(ModelJudge):
     Config = AnswerCorrectnessConfig
 
     @staticmethod
-    def spec_from_config(
-        *, weights: Weights = (0.75, 0.25), beta: float = 1.0
-    ) -> MetricSpec:
+    def spec_from_config(*, weights: Weights = (0.75, 0.25)) -> MetricSpec:
         _, semantic = _weight_shares(weights)
         return MetricSpec(
             AnswerCorrectnessMetric.plugin_id,
@@ -105,23 +110,11 @@ class AnswerCorrectnessMetric(ModelJudge):
             snapshot["embeddings"] = model_snapshot(self.embeddings)
         return snapshot
 
-    async def _statements(self, question: str, answer: str) -> list[str]:
-        from tallyjudge.plugins.metrics.rag.faithfulness import (
-            StatementGeneratorInput,
-            StatementGeneratorOutput,
-            StatementGeneratorPrompt,
-        )
-
-        message = StatementGeneratorPrompt().render(
-            StatementGeneratorInput(question=question, answer=answer)
-        )
-        return (await self._ask(message, StatementGeneratorOutput)).statements
-
     async def ascore(
         self, user_input: str, response: str, reference: str
     ) -> MetricResult:
-        answer = await self._statements(user_input, response)
-        truth = await self._statements(user_input, reference)
+        answer = await generate_statements(self.llm, user_input, response)
+        truth = await generate_statements(self.llm, user_input, reference)
         factuality = 1.0
         if answer or truth:
             classifier = prompt()

@@ -6,7 +6,7 @@ from pydantic import Field
 
 from tallyjudge.engine.config import ExecutionConfig
 from tallyjudge.engine.scheduler import run_tasks
-from tallyjudge.plugins._controls import dataset_bound
+from tallyjudge.plugins.controls import dataset_bound
 from tallyjudge.plugins.optimization.contract import (
     OptimizationResult,
     PromptOptimizerBase,

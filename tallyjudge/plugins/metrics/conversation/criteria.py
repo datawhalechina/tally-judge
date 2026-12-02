@@ -4,6 +4,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter
 
 from tallyjudge.plugins._prompting import StructuredPrompt
 from tallyjudge.plugins.metrics._judge import ModelJudge, binary_verdict
+from tallyjudge.sdk.dataset import canonical_sha256
 from tallyjudge.sdk.metrics import MetricSpec
 from tallyjudge.sdk.models import LanguageModel
 from tallyjudge.sdk.plugin import Plugin
@@ -92,7 +93,11 @@ class ConversationCriteriaMetric(ModelJudge):
         self.criteria = config.criteria
 
     def config_snapshot(self) -> dict[str, Any]:
-        return {**super().config_snapshot(), "criteria": self.criteria}
+        """Identify the configured criterion by the digest of its canonical JSON."""
+        return {
+            **super().config_snapshot(),
+            "criteria_sha256": canonical_sha256(self.criteria),
+        }
 
     async def ascore(self, messages: list[dict[str, str]]) -> MetricResult:
         if not isinstance(messages, _ValidatedMessages):

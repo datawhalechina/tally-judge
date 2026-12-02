@@ -7,12 +7,15 @@ from tallyjudge import (
     Dataset,
     Evaluator,
     RunResult,
+    compare_runs,
+    create_cache_backend,
     create_language_model,
     create_metric,
     create_storage_backend,
     numeric_metric,
 )
 from tallyjudge.sdk import MetricBase, MetricResult, MetricSpec
+from tallyjudge.sdk.dataset import canonical_sha256
 from tallyjudge.sdk.errors import InputValidationError
 
 FAITH = "metric.rag.faithfulness"
@@ -126,6 +129,49 @@ def test_scores_without_details_keep_the_export_compact_and_version_3_still_load
     restored = RunResult.from_dict(data)
     assert restored.schema_version == 4
     assert restored.rows[0].metrics["metric.test.plain"].details is None
+
+
+@pytest.mark.asyncio
+async def test_conversation_criterion_digest_in_storage_cache_and_comparison(
+    client, tmp_path
+):
+    key = "metric.conversation.criteria"
+    rule = "Check the order number before making a change."
+    judge = create_language_model(
+        "model.openai_compatible.chat_completions", client=client, model="judge"
+    )
+    store = create_storage_backend("storage.local.jsonl", root=tmp_path)
+    cache = create_cache_backend(
+        "cache.local.sqlite", path=tmp_path / "scores.sqlite", namespace="orders"
+    )
+    data = Dataset.from_records(
+        [{"messages": [{"role": "user", "content": "Order 42"}]}]
+    )
+
+    def evaluator(criterion):
+        metric = create_metric(key, llm=judge, criteria=criterion)
+        return Evaluator([metric], backend=store, cache=cache)
+
+    client.chat_reply('{"verdict": 1, "reason": "OK"}')
+    first = await evaluator(rule).arun(data)
+    stored = store.load_run(first.run_id)
+    snapshot = stored.metrics[key]["config_snapshot"]
+    assert snapshot["criteria_sha256"] == canonical_sha256(rule)
+    assert rule not in stored.to_json() and "criteria" not in snapshot
+    assert rule in client.calls[0][1]["messages"][0]["content"]
+    repeated = await evaluator(rule).arun(data)
+    assert repeated.rows[0].metrics[key].cache_hit
+    client.chat_reply('{"verdict": 0, "reason": "Missing"}')
+    changed = await evaluator("Require a refund receipt.").arun(data)
+    assert changed.rows[0].metrics[key].value == 0.0
+    assert not changed.rows[0].metrics[key].cache_hit and len(client.calls) == 2
+
+    old = stored.to_dict()
+    old_snapshot = old["metrics"][key]["config_snapshot"]
+    del old_snapshot["criteria_sha256"]
+    old_snapshot["criteria"] = rule
+    diff = compare_runs(RunResult.from_dict(old), stored).rows[0].metrics[key]
+    assert diff.changes == ("config_snapshot",) and diff.delta is None
 
 
 @pytest.mark.asyncio

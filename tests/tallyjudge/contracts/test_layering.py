@@ -6,12 +6,28 @@ import pytest
 
 PACKAGE = Path(__file__).resolve().parents[3] / "tallyjudge"
 ALLOWED = {
+    "api": {"api", "sdk", "engine", "registry"},
     "sdk": {"sdk"},
     "engine": {"sdk", "engine"},
     "registry": {"sdk", "registry"},
     "plugins": {"sdk", "plugins"},
 }
-RUN_DRIVERS = {"optimization"}
+ALLOWED_IMPORTS_BY_FILE = {
+    "api/controls.py": {
+        "plugins.controls.CONTROL_FIELDS",
+        "plugins.controls.CONTROL_PREFIXES",
+        "plugins.controls.dataset_bound",
+    },
+    "api/factories.py": {
+        "plugins.optimization.contract.PromptOptimizer",
+        "plugins.synthesis.contract.Synthesizer",
+    },
+    "api/metrics.py": {"plugins.metrics.custom.FunctionMetric"},
+    "plugins/optimization/_experiment.py": {
+        "engine.config.ExecutionConfig",
+        "engine.scheduler.run_tasks",
+    },
+}
 PACKS = {"metrics", "synthesis", "optimization"}
 ADAPTERS = {
     "agents",
@@ -56,11 +72,14 @@ def _imported(path: Path) -> set[tuple[str, ...]]:
 @pytest.mark.parametrize("layer", sorted(ALLOWED))
 def test_layer_imports_only_the_layers_below_it(layer):
     for path in (PACKAGE / layer).rglob("*.py"):
-        allowed = set(ALLOWED[layer])
-        if layer == "plugins" and path.relative_to(PACKAGE).parts[1] in RUN_DRIVERS:
-            allowed.add("engine")
-        reached = {module[0] for module in _imported(path) if module}
-        assert reached <= allowed, f"{path.relative_to(PACKAGE)} imports {reached}"
+        relative = path.relative_to(PACKAGE).as_posix()
+        outside_layer = {
+            ".".join(module) or "tallyjudge"
+            for module in _imported(path)
+            if not module or module[0] not in ALLOWED[layer]
+        }
+        unexpected = outside_layer - ALLOWED_IMPORTS_BY_FILE.get(relative, set())
+        assert not unexpected, f"{relative} imports {sorted(unexpected)}"
 
 
 def test_packs_do_not_import_adapters():

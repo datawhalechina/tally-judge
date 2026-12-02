@@ -11,6 +11,7 @@ from tallyjudge.api._dataset import read_jsonl_dataset
 from tallyjudge.api.evaluator import Evaluator
 from tallyjudge.engine.config import ExecutionConfig
 from tallyjudge.registry import registry
+from tallyjudge.sdk._git import git_revision
 from tallyjudge.sdk.metrics import MetricBinding
 from tallyjudge.sdk.results import RunResult
 from tallyjudge.sdk.storage import StorageBackend
@@ -76,8 +77,6 @@ class Suite:
         metadata: dict[str, Any] = {
             "suite": {"id": self.config.id, "revision": self.config.revision}
         }
-        from tallyjudge.plugins.versioning.git import git_revision
-
         try:
             metadata["git_commit"] = git_revision(self.root)
         except (subprocess.CalledProcessError, FileNotFoundError):

@@ -1,15 +1,15 @@
 import re
 from pathlib import Path
 
-from pydantic import BaseModel
+from tallyjudge.sdk.config import EmptyConfig
 
 
-class DirectoryConfig(BaseModel):
+class DirectoryConfig(EmptyConfig):
     root: Path | str
 
 
 def directory(root: Path | str) -> Path:
-    return Path(DirectoryConfig.model_validate({"root": root}, strict=True).root)
+    return Path(DirectoryConfig(root=root).root)
 
 
 def run_file(root: Path, prefix: str, run_id: str) -> Path:

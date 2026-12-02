@@ -386,7 +386,7 @@ await score("metric.rag.answer_accuracy", rag, llm=judge)
 | 创建参数 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `mode` | str | `"f1"` | 可选 `precision`、`recall`、`f1`。 |
-| `beta` | float | `1.0` | F-beta 权重，值越大越重视召回。 |
+| `beta` | float | `1.0` | F-beta 权重，值越大越重视召回。也接受整数，例如 `beta=1`。 |
 | `atomicity` | str | `"low"` | 陈述拆分粒度，可选 `low`、`high`。 |
 | `coverage` | str | `"low"` | 陈述拆分覆盖程度，可选 `low`、`high`。 |
 
@@ -408,7 +408,7 @@ await score("metric.rag.factual_correctness", rag, llm=judge)
 | 创建参数 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `weights` | 两个数的序列 | `(0.75, 0.25)` | 事实、语义权重，均非负且至少一项为正。语义权重为正须提供嵌入模型。 |
-| `beta` | float | `1.0` | 事实部分的 F-beta 参数，使用浮点数。 |
+| `beta` | float | `1.0` | 事实部分的 F-beta 参数。请传 `beta=1.0`，整数 `beta=1` 会被拒绝。 |
 
 **每样本调用**　分别拆两侧陈述 2 次，任一侧有陈述再分类 1 次。语义权重为正时另做 2 次嵌入。事实权重为零仍执行事实判定。
 
@@ -839,6 +839,8 @@ await score("metric.workflow.goal_completion", agent, llm=judge)
 | 创建参数 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `criteria` | str | 必填 | 交给裁判的非空评分标准。 |
+
+裁判收到标准原文，运行的配置快照用 `criteria_sha256` 保存该标准的摘要。首次从含原文的旧快照切换到摘要时，评分缓存会重新计算；用 `compare_runs` 比较这两种存档时会报告 `config_snapshot` 差异。
 
 **每样本调用**　1 次。
 

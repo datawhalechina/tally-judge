@@ -191,7 +191,7 @@ async def make_multihop_set(judge: LanguageModel):
     return await generator.arun(graph, testset_size=1)
 ```
 
-已有逐块实体标签时，`build_graph(chunks)` 在本地连边。使用 `build_entity_graph` 时，单个未标注切片也会提取实体，已标注切片复用已有结果，用量见 `graph.generation_usage`。长切片分窗用到 tiktoken 的 `o200k_base`，离线处理长文时需预先缓存词表。也可以用 `build_similarity_graph` 按正文嵌入的余弦相似度连边。
+已有逐块实体标签时，`build_graph(chunks)` 在本地连边。使用 `build_entity_graph` 时，单个未标注切片也会提取实体，已标注切片复用已有结果，用量见 `graph.generation_usage`。长切片分窗用到 tiktoken 的 `o200k_base`，离线处理长文时需预先缓存词表。也可以用 `build_similarity_graph` 按正文嵌入的余弦相似度连边。嵌入为零向量的切片会保留为孤立节点，其他切片仍按阈值连边。
 
 ### 用同一张图生成单段题和跨段题
 
@@ -256,7 +256,7 @@ async def make_mixed_set(graph: EvidenceGraph, judge: LanguageModel):
 | `metric.sql.semantic_equivalence` | `response`（候选 SQL）、`reference`（标准 SQL），可带 `reference_contexts`（表结构说明列表） | 裁判模型分别解释两条查询，语义等价得 1，否则得 0。 |
 | `metric.data.table_comparison` | `response`（实际结果 CSV）、`reference`（参考结果 CSV） | 在本地按行位置对齐，默认计算行 F1，也可比较列或改算精确率、召回。在自己的项目运行 `uv add "tallyjudge[table-comparison]"` 安装依赖。 |
 | `metric.workflow.tool_sequence` | `trace`、`expected_tools` | 按开始顺序比较实际成功的工具调用，保留失败及重试记录。 |
-| `metric.conversation.criteria` | `messages` | 裁判通读整段多轮对话，判断它是否满足 `criteria` 里写的标准，给出 1 或 0 和理由。 |
+| `metric.conversation.criteria` | `messages` | 裁判通读整段多轮对话，判断它是否满足 `criteria` 里写的标准，给出 1 或 0 和理由。配置快照仅保存标准的 SHA-256 摘要。 |
 | `metric.workflow.tool_recall` | `trace`、`expected_tools` | 期望的工具里，有多大比例至少成功调用过一次。明细列出没用到的工具。 |
 | `metric.workflow.tool_precision` | `trace`、`expected_tools` | 成功的工具调用里，有多大比例调用的是期望的工具。 |
 | `metric.workflow.tool_arguments` | `trace`、`expected_calls` | 期望的调用（工具名加参数）里，有多大比例被一次参数完全相同的成功调用匹配。轨迹里要保留工具参数。 |

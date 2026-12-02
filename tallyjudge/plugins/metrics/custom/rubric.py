@@ -36,7 +36,7 @@ _DEFAULTS = dict.fromkeys(_INPUTS)
 
 
 class RubricConfig(BaseModel):
-    model_config = ConfigDict(strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True)
     rubrics: dict[str, str] | None = None
 
 

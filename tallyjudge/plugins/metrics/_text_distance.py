@@ -22,7 +22,7 @@ class DistanceMeasure(StrEnum):
 
 
 class DistanceConfig(BaseModel):
-    model_config = ConfigDict(strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True)
     distance_measure: Annotated[
         DistanceMeasure, BeforeValidator(lambda value: DistanceMeasure(value))
     ] = DistanceMeasure.LEVENSHTEIN

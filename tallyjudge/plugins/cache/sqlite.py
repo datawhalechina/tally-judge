@@ -4,14 +4,15 @@ from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.dataset import canonical_json
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.results import MetricResult
 
 
-class SqliteCacheConfig(BaseModel):
+class SqliteCacheConfig(EmptyConfig):
     path: Path | str
     namespace: str = Field(min_length=1)
 
@@ -23,9 +24,7 @@ class SqliteScoreCache:
     Config = SqliteCacheConfig
 
     def __init__(self, *, path: str | Path, namespace: str) -> None:
-        config = SqliteCacheConfig.model_validate(
-            {"path": path, "namespace": namespace}, strict=True
-        )
+        config = SqliteCacheConfig(path=path, namespace=namespace)
         self.path = Path(config.path)
         self.namespace = config.namespace
         self.path.parent.mkdir(parents=True, exist_ok=True)

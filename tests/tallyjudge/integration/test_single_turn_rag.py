@@ -171,6 +171,8 @@ def test_optional_embeddings_follow_correctness_weights_at_construction():
         {"weights": [-0.1, 1.0]},
         {"weights": [1.0, float("inf")]},
         {"beta": 1},
+        {"beta": True},
+        {"beta": "1.0"},
         {"beta": float("nan")},
     ],
 )
@@ -179,6 +181,15 @@ def test_invalid_correctness_settings_rejected_in_both_public_paths(settings):
         registry.describe(AC, **settings)
     with pytest.raises(PluginError):
         create_metric(AC, llm=Judge(), embeddings=Vectors(), **settings)
+
+
+def test_correctness_beta_schema_and_metric_description():
+    schema = AnswerCorrectnessMetric.Config.model_json_schema()
+    assert schema["properties"]["beta"]["type"] == "number"
+    settings = {"weights": (1.0, 0.0), "beta": 2.0}
+    metric = create_metric(AC, llm=Judge(), **settings)
+    assert registry.describe(AC, **settings) == metric.spec
+    assert metric.config_snapshot()["beta"] == 2.0
 
 
 @pytest.mark.asyncio

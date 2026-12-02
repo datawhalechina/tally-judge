@@ -10,7 +10,7 @@ from typing import Any, cast
 
 from pydantic import RootModel
 
-from tallyjudge.plugins._controls import dataset_bound
+from tallyjudge.plugins.controls import dataset_bound
 from tallyjudge.plugins.optimization._experiment import (
     OptimizationConfig,
     OptimizerBase,

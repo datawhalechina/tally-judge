@@ -324,16 +324,19 @@ async def build_entity_graph(
 def _similarity_pairs(
     nodes: list[EvidenceChunk], vectors: list[list[float]], threshold: float
 ) -> list[tuple[str, str]]:
-    if len(vectors) != len(nodes) or len({len(v) for v in vectors}) != 1:
+    dimensions = {len(vector) for vector in vectors}
+    if len(vectors) != len(nodes) or len(dimensions) != 1 or 0 in dimensions:
         raise ModelOutputError("invalid_embedding")
-    normalized = [unit_vector(v) for v in vectors]
+    normalized = [
+        (node.chunk_id, unit_vector(vector))
+        for node, vector in zip(nodes, vectors, strict=True)
+        if any(vector)
+    ]
     pairs = []
-    for a, b in combinations(range(len(nodes)), 2):
-        dot = math.fsum(
-            x * y for x, y in zip(normalized[a], normalized[b], strict=True)
-        )
+    for (a, left), (b, right) in combinations(normalized, 2):
+        dot = math.fsum(x * y for x, y in zip(left, right, strict=True))
         if dot >= threshold:
-            pairs.append((nodes[a].chunk_id, nodes[b].chunk_id))
+            pairs.append((a, b))
     return pairs
 
 
@@ -343,6 +346,7 @@ async def build_similarity_graph(
     embeddings: EmbeddingModel,
     threshold: float = 0.8,
 ) -> EvidenceGraph:
+    """Link chunks by cosine similarity, keeping zero-vector chunks as isolated nodes."""
     if not -1 <= threshold <= 1:
         raise ValueError("threshold must be within [-1, 1]")
     evidence = EvidenceGraph(chunks, ())
