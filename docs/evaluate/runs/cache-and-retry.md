@@ -5,8 +5,6 @@ sidebar:
 description: 用评分缓存跳过已经算出的分数，只为限流或超时的题重新请求裁判。
 ---
 
-> **适用版本**　评分缓存在发行版 0.1.0 与源码版均可；本页示例用到的测试客户端和对话指标仅源码版提供。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
-
 用裁判模型评一千道题，中途有三十道遇到限流。内置的 OpenAI 兼容适配器不会自动重试失败的请求，这三十道题会记为 `model_error`，其余题照常得分。给 `Evaluator` 配一个评分缓存后，再跑一遍同样的评测，已经得分的题直接读缓存，只有失败的题会重新请求裁判。
 
 ## 补跑一道限流的题
@@ -99,20 +97,26 @@ asyncio.run(main())
 
 ## 应用的输出不在缓存里
 
-缓存保存的是指标的分数。用 `@experiment` 或运行器时，每次运行都会重新调用被测应用。应用调用昂贵或者结果不稳定时，先跑一次应用并保存它的输出，之后只对保存下来的记录评分。
+缓存保存的是指标的分数。用 `@experiment` 或运行器时，每次运行都会重新调用被测应用。要复用一次成功调用的回答和检索结果，先从原始样本复制题目和参考数据，再填入这次运行的输出。下例沿用[应用接入示例](/evaluate/runs/applications)的三个输出字段。
 
 ```python
 from tallyjudge import Dataset, Evaluator
 
-records = [
-    {**run.input_for(row.case_id), **row.task.output}
-    for row in run.rows
-    if row.task.status == "success"
-]
+output_fields = ("response", "retrieved_contexts", "retrieved_context_ids")
+records = []
+for row in run.rows:
+    if row.task.status != "success":
+        continue
+    record = run.input_for(row.case_id)
+    record["case_id"] = row.case_id
+    for field in output_fields:
+        if field in row.task.output:
+            record[field] = row.task.output[field]
+    records.append(record)
 scored = Evaluator(metrics, cache=cache).run(Dataset.from_records(records))
 ```
 
-这里的 `run` 是 `answer.run(dataset, ...)` 的返回值，`metrics` 和 `cache` 是你已经创建好的指标与缓存。把 `records` 写成 JSONL 后，也可以交给[配置文件](/evaluate/runs/suites)反复评分。
+这里的 `run` 是保留了原始样本的应用运行结果，`metrics` 和 `cache` 是你已创建的指标与缓存。只把应用负责生成的列列入 `output_fields`，样本 ID、问题和参考答案取自原运行。导出时跳过应用失败或主动跳过的样本，因此新运行的覆盖率以导出的样本数为分母。要核对整批题的覆盖率，请查看原运行的 `summary`。把 `records` 写成 JSONL 后，也可以交给[配置文件](/evaluate/runs/suites)反复评分。
 
 ## 减少限流
 

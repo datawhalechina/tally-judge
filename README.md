@@ -1,17 +1,17 @@
 # TallyJudge
 
 <p align="center">
-  <img src="assets/banner.png" alt="TallyJudge" width="860">
+  <img src="https://raw.githubusercontent.com/datawhalechina/tally-judge/main/assets/banner.png" alt="TallyJudge" width="860">
 </p>
 
 TallyJudge 是一个评测 LLM 应用的 Python 库。它提供一个依赖很少的评测内核，指标、模型接入和存储都是插件。目前内置的指标以检索增强生成（RAG）为主：检索结果与参考段落的匹配程度、回答是否有依据、回答是否切题。你也可以给裁判模型一套自己的评分标准，或者把自己的函数变成指标。
 
 > [!NOTE]
-> TallyJudge 源自 Ragas，由 Datawhale 社区独立维护，沿用 Apache License 2.0。[Ragas 项目](https://github.com/vibrantlabsai/ragas) · [许可证](LICENSE)
+> TallyJudge 源自 Ragas，由 Datawhale 社区独立维护，沿用 Apache License 2.0。[Ragas 项目](https://github.com/vibrantlabsai/ragas) · [许可证](https://github.com/datawhalechina/tally-judge/blob/main/LICENSE)
 
 ## 安装
 
-首次使用可从[安装与版本选择](docs/evaluate/installation.mdx)和[第一个离线示例](docs/evaluate/quickstart.mdx)开始。本文档覆盖源码主线；CLI 配置复跑、Text2SQL 和 Dify 等功能需要对应的源码版本。
+首次使用可从[安装指南](https://datawhalechina.github.io/tally-judge/evaluate/installation/)和[第一个离线示例](https://datawhalechina.github.io/tally-judge/evaluate/quickstart/)开始。
 在使用 Python 3.12 或更高版本的 uv 项目中，从 PyPI 添加 TallyJudge。
 
 ```bash
@@ -22,16 +22,16 @@ uv add tallyjudge
 
 ## 可运行的 RAG 示例
 
-每个脚本都自带样例数据，可以从仓库根目录单独运行。按手头的数据选择示例、了解各项分数的含义，可从 [RAG 使用指南](docs/evaluate/index.md) 开始。
+每个脚本都自带样例数据，可以从仓库根目录单独运行。按手头的数据选择示例、了解各项分数的含义，可从 [RAG 使用指南](https://datawhalechina.github.io/tally-judge/evaluate/) 开始。
 
 | 手头的数据 | 脚本 | 能看到什么 |
 |---|---|---|
-| 问题、标准答案、系统回答和召回块 | [用 OpenAI 给 RAG 评分](examples/rag_openai_judge.py) | 回答把运费承担方说反了。分别看回答有多少陈述得到证据支持、相关块排得是否靠前、召回块覆盖了多少参考答案。 |
-| 问题、标准答案和召回块，尚无系统回答 | [先作答再评分](examples/rag_answer_then_score.py) | 模型只根据问题和召回块作答，再由裁判对照标准答案评估回答准确性。 |
-| 检索返回的块 ID 和人工标注的相关块 ID | [本地评估检索](examples/rag_retrieval_ids.py) | 对比“多召回了一块”和“漏召回了一块”对精确率、召回率的影响。运行 `uv run examples/rag_retrieval_ids.py` 即可，无需密钥。 |
-| 只有知识库切片 | [从切片生成题集](examples/rag_generate_testset.py) | 从两段材料生成最多两道题，查看参考答案和对应证据。 |
+| 问题、标准答案、系统回答和召回块 | [用 OpenAI 给 RAG 评分](https://github.com/datawhalechina/tally-judge/blob/main/examples/rag_openai_judge.py) | 回答把运费承担方说反了。分别看回答有多少陈述得到证据支持、相关块排得是否靠前、召回块覆盖了多少参考答案。 |
+| 问题、标准答案和召回块，尚无系统回答 | [先作答再评分](https://github.com/datawhalechina/tally-judge/blob/main/examples/rag_answer_then_score.py) | 模型只根据问题和召回块作答，再由裁判对照标准答案评估回答准确性。 |
+| 检索返回的块 ID 和人工标注的相关块 ID | [本地评估检索](https://github.com/datawhalechina/tally-judge/blob/main/examples/rag_retrieval_ids.py) | 对比“多召回了一块”和“漏召回了一块”对精确率、召回率的影响。运行 `uv run examples/rag_retrieval_ids.py` 即可，无需密钥。 |
+| 只有知识库切片 | [从切片生成题集](https://github.com/datawhalechina/tally-judge/blob/main/examples/rag_generate_testset.py) | 从两段材料生成最多两道题，查看参考答案和对应证据。 |
 
-运行 OpenAI 示例前，在终端设置 `OPENAI_API_KEY` 和 `JUDGE_MODEL`。使用兼容服务时再设置 `OPENAI_BASE_URL`。[命令和完整示例](docs/evaluate/rag/quickstart.mdx)
+运行 OpenAI 示例前，在终端设置 `OPENAI_API_KEY` 和 `JUDGE_MODEL`。使用兼容服务时再设置 `OPENAI_BASE_URL`。[命令和完整示例](https://datawhalechina.github.io/tally-judge/evaluate/rag/quickstart/)
 
 ## 用参考答案给一批回答评分
 
@@ -167,7 +167,7 @@ async def knowledge_base_testset(
 
 如果检索系统已经有切片，直接把含 `chunk_id`、`document_id` 和 `text` 的记录传给 `build_chunk_graph(chunks, llm=judge, embeddings=embeddings)`。这能保留检索器使用的 ID，也适合每份都很短的资料。原始文档按 token 长度选择转换流程；离线使用默认分词器时需预先缓存 `cl100k_base`，超长的抽取窗口还会用到 `o200k_base`。
 
-生成器从摘要生成读者画像，按图中可用的三种策略出题。单跳具体题用一个节点的实体，多跳具体题用实体重叠，多跳抽象题用摘要相似的节点及其主题。每条记录的 `synthesizer_name` 标出题型。各策略的份额独立向上取整，三种策略都可用时，请求 4 题的配额为 2、2、2。用 `result.generated_count` 查看实际题数。比较两版检索器时，复用同一份已生成的数据集。[本地检索评测示例](tests/tallyjudge/integration/test_rag_testset.py)
+生成器从摘要生成读者画像，按图中可用的三种策略出题。单跳具体题用一个节点的实体，多跳具体题用实体重叠，多跳抽象题用摘要相似的节点及其主题。每条记录的 `synthesizer_name` 标出题型。各策略的份额独立向上取整，三种策略都可用时，请求 4 题的配额为 2、2、2。用 `result.generated_count` 查看实际题数。比较两版检索器时，复用同一份已生成的数据集。[本地检索评测示例](https://github.com/datawhalechina/tally-judge/blob/main/tests/tallyjudge/integration/test_rag_testset.py)
 
 ### 仅按实体关系生成跨段题
 
@@ -254,7 +254,7 @@ async def make_mixed_set(graph: EvidenceGraph, judge: LanguageModel):
 | `metric.custom.rubric_without_reference` | 通常传 `response`，可带问题和上下文 | 使用默认无参考量表或自定义规则，保留等级分和反馈。 |
 | `metric.custom.rubric_with_reference` | 通常传 `response`、`reference` | 使用默认有参考量表或自定义规则，保留等级分和反馈。 |
 | `metric.sql.semantic_equivalence` | `response`（候选 SQL）、`reference`（标准 SQL），可带 `reference_contexts`（表结构说明列表） | 裁判模型分别解释两条查询，语义等价得 1，否则得 0。 |
-| `metric.data.table_comparison` | `response`（实际结果 CSV）、`reference`（参考结果 CSV） | 在本地按行位置对齐，默认计算行 F1，也可比较列或改算精确率、召回。在源码仓库运行 `uv sync --extra table-comparison` 启用。 |
+| `metric.data.table_comparison` | `response`（实际结果 CSV）、`reference`（参考结果 CSV） | 在本地按行位置对齐，默认计算行 F1，也可比较列或改算精确率、召回。在自己的项目运行 `uv add "tallyjudge[table-comparison]"` 安装依赖。 |
 | `metric.workflow.tool_sequence` | `trace`、`expected_tools` | 按开始顺序比较实际成功的工具调用，保留失败及重试记录。 |
 | `metric.conversation.criteria` | `messages` | 裁判通读整段多轮对话，判断它是否满足 `criteria` 里写的标准，给出 1 或 0 和理由。 |
 | `metric.workflow.tool_recall` | `trace`、`expected_tools` | 期望的工具里，有多大比例至少成功调用过一次。明细列出没用到的工具。 |
@@ -268,7 +268,7 @@ async def make_mixed_set(graph: EvidenceGraph, judge: LanguageModel):
 
 答案准确度、上下文相关度和回答依据使用两个裁判提示。每路默认最多尝试 5 次取得有效等级，可在 `create_metric` 时设置 `max_retries=1`。只有一路取得有效等级时按该路给分，两路都耗尽等级尝试时记为 `undefined`。模型拒答、传输或结构解析失败会返回错误状态。
 
-各字段的含义和列名映射的写法见[样本字段约定](docs/evaluate/reference/fields.md)。
+各字段的含义和列名映射的写法见[样本字段约定](https://datawhalechina.github.io/tally-judge/evaluate/reference/fields/)。
 
 ### 评 Agent 的运行记录
 
@@ -351,7 +351,7 @@ print(result.summary["metric.library.length_ratio"]["mean"])  # 1.0
 
 `categorical_metric(..., labels=[...])` 用于固定标签的分类结果，`ranking_metric(..., length=n)` 用于固定长度的排序结果。
 
-想把指标、模型接入或存储后端做成可以单独发布和安装的包，见[编写插件](docs/plugins/index.md)。安装后的插件会出现在 `tallyjudge metrics list` 里，用法和内置插件相同。
+想把指标、模型接入或存储后端做成可以单独发布和安装的包，见[编写插件](https://datawhalechina.github.io/tally-judge/plugins/)。安装后的插件会出现在 `tallyjudge metrics list` 里，用法和内置插件相同。
 
 ## 评测自己的应用
 
@@ -493,7 +493,7 @@ print(paired.metrics[metric.spec.id].wins)  # 1
 | LangChain、LlamaIndex 文档 | `create_importer("importer.langchain.documents").convert(docs)` 和 `importer.llamaindex.documents` 保留来源，结果可接 `split_documents`。 |
 | 工作流 | `create_importer("importer.langchain.trace").convert(events)` 接收 v2 事件，返回工作流轨迹。创建时传 `include_content=True` 会保留工具参数、结果原文。 |
 | Deep Agents | `importer.deepagents.trace` 导入一次运行的 LangChain v2 事件，保留工具调用和可见的子 Agent 委派关系。 |
-| Dify Agent | `runner.dify.agent` 调用已发布的 Agent 应用，返回实际回答和会话 ID。在源码仓库运行 `uv sync --extra dify` 启用；已有流式事件可以直接用 `importer.dify.trace` 离线转换。[运行 Dify Agent](docs/evaluate/agent/index.md) · [导入框架轨迹](docs/evaluate/agent/traces.md) |
+| Dify Agent | `runner.dify.agent` 调用已发布的 Agent 应用，返回实际回答和会话 ID。在自己的项目运行 `uv add "tallyjudge[dify]"` 安装依赖；已有流式事件可以直接用 `importer.dify.trace` 离线转换。[运行 Dify Agent](https://datawhalechina.github.io/tally-judge/evaluate/agent/) · [导入框架轨迹](https://datawhalechina.github.io/tally-judge/evaluate/agent/traces/) |
 | OpenTelemetry 导出 | `create_importer("importer.otlp.openinference").convert(export)` 接收一条轨迹的 OTLP JSON 导出，按 OpenInference 约定识别工具、模型和 agent，并带上起止时间和 token 数。 |
 | 自己记录的轨迹 | `create_importer("importer.jsonl.trace").convert(path)` 读取每行一个步骤的 JSONL 文件。 |
 | Inspect AI 日志 | `create_importer("importer.inspect.log").convert(path)` 读取 JSON 格式的评测日志，每个样本返回一行记录：`user_input`、`reference`、`response`、`final_state`（样本的 store）、`trace` 和 Inspect 自己的评分 `inspect_scores`，可直接交给 `Dataset.from_records`。只读 JSON：`.eval` 日志先用 `inspect log dump` 导出，或运行时加 `--log-format json`。 |
@@ -515,4 +515,4 @@ uv run tallyjudge runs show RUN_ID --store runs
 
 ## 参与贡献
 
-欢迎通过 [Issues](https://github.com/datawhalechina/tally-judge/issues) 提交问题和建议，通过 Pull Request 提交改进。开发环境和提交要求见[贡献指南](CONTRIBUTING.md)。原 Ragas 实现保存在 [`legacy-ragas`](https://github.com/datawhalechina/tally-judge/tree/legacy-ragas) 分支，来源与版权说明见 [NOTICE](NOTICE)。
+欢迎通过 [Issues](https://github.com/datawhalechina/tally-judge/issues) 提交问题和建议，通过 Pull Request 提交改进。开发环境和提交要求见[贡献指南](https://github.com/datawhalechina/tally-judge/blob/main/CONTRIBUTING.md)。原 Ragas 实现保存在 [`legacy-ragas`](https://github.com/datawhalechina/tally-judge/tree/legacy-ragas) 分支，来源与版权说明见 [NOTICE](https://github.com/datawhalechina/tally-judge/blob/main/NOTICE)。

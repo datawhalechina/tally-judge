@@ -3,8 +3,6 @@ title: 选择 Agent 框架适配
 description: 按应用和事件来源选择 Dify、LangChain 或 Deep Agents 插件。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有运行器和导入器。需要先[安装源码版](/evaluate/installation#从源码运行)。
-
 | 手头有什么 | 插件 ID | 输入与用途 |
 | --- | --- | --- |
 | 已发布的 Dify Agent 应用 | `runner.dify.agent` | 用每条样本的 `user_input` 调用应用，拿实际回答评分；需要检查工具时可开启轨迹记录。 |

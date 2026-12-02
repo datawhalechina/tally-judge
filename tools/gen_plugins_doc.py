@@ -10,21 +10,6 @@ TARGET = (
     / "reference"
     / "plugins.md"
 )
-RELEASED_0_1_0 = {
-    "cache.local.sqlite",
-    "embedding.openai_compatible.embeddings",
-    "event.local.jsonl",
-    "event.mlflow.tracking",
-    "model.openai_compatible.chat_completions",
-    "optimization.prompt.dspy_mipro",
-    "optimization.prompt.genetic",
-    "storage.local.jsonl",
-    "storage.local.memory",
-    "synthesis.testset.mixed",
-    "synthesis.testset.multi_hop",
-    "synthesis.testset.rag",
-    "synthesis.testset.single_hop",
-}
 SECTIONS = {
     "model": "语言模型",
     "embedding": "嵌入模型",
@@ -82,10 +67,8 @@ PURPOSE = {
 }
 HEAD = """---
 title: 内置插件清单
-description: 按种类列出随 TallyJudge 安装的插件 ID、构造参数、所需扩展和可用版本。
+description: 按种类列出随 TallyJudge 安装的插件 ID、构造参数和所需扩展。
 ---
-
-> **适用版本**　按源码版编写。每张表的最后一列标出发行版 0.1.0 是否包含该插件。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
 
 每个插件都按 ID 创建，例如 `create_runner("runner.http.json", url=...)`。“构造参数”一列中，带等号的参数有默认值，其余必填。“扩展”一列非空时，先安装同名的[可选依赖](/evaluate/installation#按任务安装可选依赖)。36 项指标的参数和计分方式单独列在[内置指标速查](/evaluate/reference/metrics)。
 
@@ -133,14 +116,13 @@ def arguments(spec) -> str:
 def table(kind: str) -> str:
     rows = "".join(
         f"| `{spec.id}` | {PURPOSE[spec.id]} | {arguments(spec)} "
-        f"| {f'`{spec.install_extra}`' if spec.install_extra else ''} "
-        f"| {'有' if spec.id in RELEASED_0_1_0 else '无'} |\n"
+        f"| {f'`{spec.install_extra}`' if spec.install_extra else ''} |\n"
         for spec in sorted(registry.list(kind=kind), key=lambda spec: spec.id)
     )
     return (
         f"\n## {SECTIONS[kind]}\n\n用 `{FACTORY[kind]}` 创建。\n\n"
-        "| 插件 ID | 用途 | 构造参数 | 扩展 | 发行版 0.1.0 |\n"
-        "| --- | --- | --- | --- | --- |\n" + rows
+        "| 插件 ID | 用途 | 构造参数 | 扩展 |\n"
+        "| --- | --- | --- | --- |\n" + rows
     )
 
 

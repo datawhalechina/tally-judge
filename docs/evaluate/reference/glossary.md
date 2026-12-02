@@ -20,7 +20,7 @@ description: 区分样本、数据集、实际输出、参考数据、裁判和�
 | 指标、插件 ID | `create_metric("metric.…")` | 指标给一条样本打一项分。每个指标和其他内置能力都有一个形如 `种类.来源.名称` 的插件 ID。 |
 | 结果键 | `key`、`[metrics.<名称>]` | 一次运行里某项评分的名字，`summary` 和每行的 `metrics` 都用它作键。直接传入指标时等于插件 ID，用 `MetricBinding` 或 Suite 时可以另起。 |
 | 列名映射 | `input_map` | 指标参数名到数据集列名的对应关系。 |
-| 修订号 | `revision` | 单个指标评分规则的版本，与安装包的版本分别记录。评分规则变了，修订号才变。 |
+| 修订号 | `revision` | 标识单个指标使用的评分规则。复跑实验时，与指标参数一起记录。 |
 | 评分状态 | `score.status` | 一项评分的结局。`success` 表示得到有效分数，零分也算；`undefined` 表示这道题没有可定义的分数；`error` 表示输入、模型或代码出错。 |
 | 覆盖率 | `coverage` | 拿到有效分数的样本占全部样本的比例。它衡量评测本身完成了多少，与检索的召回率无关。 |
 | 均分 | `mean` | 只对有效分数求平均，分母是有效样本数。 |
@@ -32,7 +32,6 @@ description: 区分样本、数据集、实际输出、参考数据、裁判和�
 | 套件 | `Suite`、`suite.toml` | 用一份 TOML 固定题集、指标、模型和执行设置，供命令行或 Python 复跑。 |
 | 运行存储 | `backend`、`--store` | 保存和读回运行结果的位置。 |
 | 评分缓存 | `cache` | 保存已经算出的分数，输入和评分配置相同时直接复用。 |
-| 发行版、源码版 | `0.1.0`、`0.0.1.devN+g<提交>` | 发行版指 PyPI 上的 0.1.0，源码版指从仓库 `main` 分支安装的代码。 |
 
 ## 同一个概念的几种说法
 
@@ -48,4 +47,4 @@ description: 区分样本、数据集、实际输出、参考数据、裁判和�
 | 被测应用 | 应用、系统、被测系统 |
 | 精确率 | 即 precision，返回结果中相关项的比例。`answer_accuracy` 译作“准确度”，是另一项指标，两者不要混用。 |
 
-[字段类型与最小样本](/evaluate/reference/fields) · [结果与状态码](/evaluate/reference/status) · [发行版与源码版的差别](/evaluate/installation#发行版与源码版的差别)
+[字段类型与最小样本](/evaluate/reference/fields) · [结果与状态码](/evaluate/reference/status)

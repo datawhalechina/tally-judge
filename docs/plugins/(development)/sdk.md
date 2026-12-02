@@ -3,8 +3,6 @@ title: SDK 契约与扩展种类
 description: 选择扩展种类，了解 TallyJudge SDK 的接口边界、版本和插件发现方式。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有 `tallyjudge.sdk`。需要先[安装源码版](/evaluate/installation#从源码运行)。
-
 给团队加一个评分公式时，可以先写一个 Python 类，直接交给 `Evaluator`。需要在多个项目间复用，或希望用户按 ID 从命令行调用时，再把它打成带插件入口的包。仓库里的[答案长度比示例](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)包含这两种用法需要的全部文件。
 
 ## 从你要扩展的能力开始

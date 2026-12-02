@@ -3,8 +3,6 @@ title: 核心 Python API
 description: 构造数据集、绑定指标、执行评测，以及选择并发与超时策略。
 ---
 
-> **适用版本**　按源码版编写。`Suite`、`create_runner`、`create_importer` 和 `create_analyzer` 仅源码版提供，其余入口发行版 0.1.0 也有。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
-
 以下入口均从 `tallyjudge` 导入。已有回答可直接交给 `Evaluator`；需要先调用应用时，使用 `experiment`；需要与同事共享一份配置时，使用 `Suite`。
 
 ## 数据集与指标
@@ -54,7 +52,7 @@ dataset = Dataset.from_records(rows)
 
 ## 按 ID 创建插件对象
 
-这些工厂函数都接受插件 ID 和该插件的构造参数，返回可以直接使用的对象。每类可用的 ID 见[内置插件清单](/evaluate/reference/plugins)。标“仅源码版”的函数在发行版 0.1.0 中不存在。
+这些工厂函数都接受插件 ID 和该插件的构造参数，返回可以直接使用的对象。每类可用的 ID 见[内置插件清单](/evaluate/reference/plugins)。
 
 | 签名 | 返回的对象怎样使用 |
 | --- | --- |
@@ -66,9 +64,9 @@ dataset = Dataset.from_records(rows)
 | `create_event_sink(plugin_id, **config)` | 事件接收器，作为 `event_sink` 参数。 |
 | `create_synthesizer(plugin_id, **config)` | 出题器，调用 `arun(chunks, testset_size=...)` 生成题集。 |
 | `create_optimizer(plugin_id, **config)` | 提示词优化器，调用 `run(instruction, train=..., holdout=..., metric=...)`。 |
-| `create_runner(plugin_id, **config)` | 应用运行器，交给 `experiment(runner)`。仅源码版。 |
-| `create_importer(plugin_id, **config)` | 导入器，调用 `convert(source)` 得到轨迹、文档或样本记录。仅源码版。 |
-| `create_analyzer(plugin_id, **config)` | 分析器，调用 `analyze(runs)` 得到报告字典。仅源码版。 |
+| `create_runner(plugin_id, **config)` | 应用运行器，交给 `experiment(runner)`。 |
+| `create_importer(plugin_id, **config)` | 导入器，调用 `convert(source)` 得到轨迹、文档或样本记录。 |
+| `create_analyzer(plugin_id, **config)` | 分析器，调用 `analyze(runs)` 得到报告字典。 |
 
 插件 ID 未注册、参数名不认识或缺少可选依赖时，这些函数抛出 `PluginError`，它是 `ValueError` 的子类。
 

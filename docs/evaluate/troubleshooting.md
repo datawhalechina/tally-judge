@@ -3,23 +3,19 @@ title: 常见问题排查
 description: 按报错信息或现象定位安装、插件、输入校验、模型请求和运行中止的原因。
 ---
 
-> **适用版本**　按源码版编写，前两节专门处理发行版 0.1.0 与源码版的差别。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
-
-先确认环境里实际装的是哪个版本，很多报错只是因为文档讲的功能还没进发行版。
+遇到导入问题时，先确认当前解释器及其加载的 TallyJudge 路径。
 
 ```bash
-python -c "from importlib.metadata import version; print(version('tallyjudge'))"
+python -c "import sys, tallyjudge; print(sys.executable); print(tallyjudge.__file__)"
 ```
-
-输出 `0.1.0` 是发行版，形如 `0.0.1.dev33+gd62564352` 是源码版。
 
 ## 导入或创建时报错
 
 | 报错信息 | 原因 | 处理 |
 | --- | --- | --- |
-| `ImportError: cannot import name 'Suite' from 'tallyjudge'`，或名字是 `create_runner`、`create_importer`、`create_analyzer` | 环境里是发行版 0.1.0，这些入口只有源码版提供。 | [安装源码版](/evaluate/installation#从源码运行)。 |
-| `ModuleNotFoundError: No module named 'tallyjudge.sdk'` | 同上。发行版 0.1.0 没有插件开发入口。 | 同上。 |
-| `PluginError: Unknown plugin: metric.workflow.tool_recall` | 插件 ID 写错，或者该插件不在当前版本里。 | 运行 `tallyjudge metrics list` 核对。发行版 0.1.0 缺少的指标见[指标一览](/evaluate/reference/metrics#指标一览)的最后一列。 |
+| `ImportError: cannot import name 'Suite' from 'tallyjudge'`，或名字是 `create_runner`、`create_importer`、`create_analyzer` | 当前解释器载入的包没有对应入口。 | 核对上面输出的路径。若导入了同名本地文件，请将其改名；若环境中的安装过旧，请按[安装指南](/evaluate/installation)更新。 |
+| `ModuleNotFoundError: No module named 'tallyjudge.sdk'` | 当前解释器载入的包缺少 SDK 模块。 | 核对包路径，并在运行插件的环境中安装 TallyJudge。 |
+| `PluginError: Unknown plugin: metric.workflow.tool_recall` | 插件 ID 写错，或者当前环境没有发现该插件。 | 运行 `tallyjudge metrics list` 列出已注册的指标，与[指标一览](/evaluate/reference/metrics#指标一览)中的名称核对。 |
 | `PluginError: Missing optional distribution rapidfuzz for plugin ...; install tallyjudge[text-distance]` | 指标需要的可选依赖没有安装。 | 按提示安装方括号里的[扩展](/evaluate/installation#按任务安装可选依赖)。 |
 | `PluginError: Missing dependency 'llm' for metric.rag.faithfulness` | 裁判指标没有拿到模型对象。 | 创建时传入 `llm=judge`，嵌入指标传入 `embeddings=...`。 |
 | `PluginError: Unknown plugin configuration fields: ...` | 构造参数名不在该插件的参数表里。 | 对照[指标速查](/evaluate/reference/metrics)或[插件清单](/evaluate/reference/plugins)的参数名。 |
@@ -67,4 +63,4 @@ python -c "from importlib.metadata import version; print(version('tallyjudge'))"
 
 先确认运行评测的解释器和安装插件的是同一个环境，再检查入口名、`模块:对象` 路径和环境变量 `TALLYJUDGE_PLUGINS`。逐项排查的步骤见[控制加载哪些插件](/plugins/registration-and-tests#控制加载哪些插件)。
 
-以上都不符合时，带上最小可复现的样本、期望结果、实际结果和上面的版本输出，到 [GitHub Issues](https://github.com/datawhalechina/tally-judge/issues) 报告。
+以上都不符合时，带上最小可复现的样本、期望结果、实际结果和当前解释器与包的安装路径，到 [GitHub Issues](https://github.com/datawhalechina/tally-judge/issues) 报告。

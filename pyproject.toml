@@ -47,7 +47,7 @@ tallyjudge = "tallyjudge.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/datawhalechina/tally-judge"
-Documentation = "https://github.com/datawhalechina/tally-judge/blob/main/README.md"
+Documentation = "https://datawhalechina.github.io/tally-judge/"
 Code = "https://github.com/datawhalechina/tally-judge"
 Issues = "https://github.com/datawhalechina/tally-judge/issues"
 

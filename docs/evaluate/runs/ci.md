@@ -5,8 +5,6 @@ sidebar:
 description: 读取运行 JSON 检查覆盖率和均分，与基线逐题比较，并在没有密钥的环境回放裁判回答。
 ---
 
-> **适用版本**　两个检查脚本在发行版 0.1.0 与源码版均可；`suite run` 和回放模型仅源码版提供，发行版可用 `tallyjudge run` 生成同样结构的 JSON。两者的差别见[安装页的对照表](/evaluate/installation#发行版与源码版的差别)。
-
 把评测放进持续集成时，命令的退出码只说明调度有没有走完。一份列名写错的数据会让每道题都记为 `validation_error`，覆盖率是 0，运行仍然是 `completed`，退出码仍然是 `0`。要让流水线在分数下降或拿不到分数时失败，需要自己读运行结果。
 
 ## 检查覆盖率和均分
@@ -94,14 +92,19 @@ def load(path):
         return RunResult.from_dict(json.load(stream))
 
 
-report = compare_experiments(load(sys.argv[1]), load(sys.argv[2]))
+baseline = load(sys.argv[1])
+report = compare_experiments(baseline, load(sys.argv[2]))
 regressed = False
 for key, paired in report.metrics.items():
     print(f"{key}: paired={paired.paired} wins={paired.wins} ties={paired.ties} losses={paired.losses}")
     regressed = regressed or paired.losses > 0 or paired.paired < paired.left_valid
 for row in report.rows:
     for key, score in row.metrics.items():
-        if score.delta is not None and score.delta < 0:
+        if score.delta is None:
+            continue
+        direction = baseline.metrics[key].get("direction")
+        is_loss = score.delta > 0 if direction == "lower_is_better" else score.delta < 0
+        if is_loss:
             print(f"  {row.case_id} {key} {score.delta}", file=sys.stderr)
 sys.exit(1 if regressed else 0)
 ```
@@ -117,7 +120,7 @@ metric.text.exact_match: paired=2 wins=0 ties=1 losses=1
   loans metric.text.exact_match -1.0
 ```
 
-退出码为 `1`。汇总行写到标准输出，退步的题目写到标准错误，这里是 `loans`。配对要求两次运行的题目、参考答案和评分配置一致，只允许应用的输出不同，规则见[选择比较方式](/evaluate/runs/results#选择比较方式)。改了题集或指标参数后要重新生成基线。
+退出码为 `1`。汇总行写到标准输出，退步的题目写到标准错误，这里是 `loans`。`delta` 是新分数减去基线分数；精确匹配分数下降算退步，噪声敏感度上升才算退步。配对要求两次运行的题目、参考答案和评分配置一致，只允许应用的输出不同，规则见[选择比较方式](/evaluate/runs/results#选择比较方式)。改了题集或指标参数后要重新生成基线。
 
 ## 没有密钥时回放裁判回答
 

@@ -5,11 +5,9 @@ sidebar:
 description: 用一次退款任务的运行记录核对工具调用和最终业务状态。
 ---
 
-> **适用版本**　仅源码版。发行版 0.1.0 没有工具召回率、最终状态这两项指标和 Dify 运行器。需要先[安装源码版](/evaluate/installation#从源码运行)。
-
 用户要求给订单退款。Agent 成功查询了订单，也成功提交了退款请求。验收时怎样区分“请求已经提交”和“订单已经退款”？可以用同一条样本分别给工具轨迹和订单状态评分。这两项指标都在本地计算，可以直接使用已有的运行记录。
 
-退款示例只需源码版的基础安装。调用实际 Dify 应用所需的服务密钥和扩展见[用题集运行 Dify Agent](#用题集运行-dify-agent)。
+退款示例只需基础包。调用实际 Dify 应用所需的服务密钥和扩展见[用题集运行 Dify Agent](#用题集运行-dify-agent)。
 
 ## 给一次退款操作评分
 
@@ -45,7 +43,7 @@ for name, score in result.row_for("refund-42").metrics.items():
 
 ## 用题集运行 Dify Agent
 
-在 TallyJudge 源码目录运行 `uv sync --extra dify`，并在环境变量 `DIFY_API_KEY` 中设置已发布的 Dify Agent 应用的 API 密钥。下面的例子调用该应用，检查回答是否包含题目要求的工单号。
+安装 `tallyjudge[dify]`（uv 项目运行 `uv add "tallyjudge[dify]"`），并在环境变量 `DIFY_API_KEY` 中设置已发布的 Dify Agent 应用的 API 密钥。下面的例子调用该应用，检查回答是否包含题目要求的工单号。
 
 ```python
 from tallyjudge import Dataset, create_metric, create_runner, experiment
