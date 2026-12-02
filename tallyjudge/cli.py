@@ -6,12 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from tallyjudge import (
-    Dataset,
     Evaluator,
     create_analyzer,
     create_metric,
     create_storage_backend,
 )
+from tallyjudge.api._dataset import read_jsonl_dataset
 from tallyjudge.api.suite import Suite
 from tallyjudge.registry import registry
 from tallyjudge.sdk.errors import PluginError
@@ -38,7 +38,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = commands.add_parser("run")
     run.add_argument("--input", type=Path, required=True)
     run.add_argument("--metric", action="append", required=True)
-    run.add_argument("--store", type=Path, required=True)
     runs = commands.add_parser("runs").add_subparsers(dest="action", required=True)
     show = runs.add_parser("show")
     show.add_argument("run_id")
@@ -50,7 +49,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     analyze.add_argument("--option", action="append", default=[])
     suite = commands.add_parser("suite").add_subparsers(dest="action", required=True)
     suite_run = suite.add_parser("run")
-    suite_run.add_argument("--store", type=Path, required=True)
+    for command in (run, suite_run):
+        command.add_argument("--store", type=Path, required=True)
+        command.add_argument(
+            "--no-inputs",
+            dest="include_inputs",
+            action="store_false",
+            help=(
+                "Omit original samples from the saved run. "
+                "Task outputs, score reasons and details are still saved."
+            ),
+        )
     for command in (suite_run, suite.add_parser("show")):
         command.add_argument("file", type=Path)
         command.add_argument("--overlay", type=Path, action="append", default=[])
@@ -88,7 +97,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         store = create_storage_backend("storage.local.jsonl", root=args.store)
         if args.command == "suite":
-            result = Suite.load(args.file, *args.overlay).run(backend=store)
+            result = Suite.load(args.file, *args.overlay).run(
+                backend=store, include_inputs=args.include_inputs
+            )
             print(result.to_json(include_inputs=False))
             return 0 if result.run_status == "completed" else 1
         if args.command == "runs" and args.action == "analyze":
@@ -105,13 +116,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         try:
             evaluator = Evaluator(
-                [create_metric(key) for key in args.metric], backend=store
+                [create_metric(key) for key in args.metric],
+                backend=store,
+                include_inputs=args.include_inputs,
             )
         except (PluginError, ValueError) as exc:
             parser.error(str(exc))
-        with args.input.open(encoding="utf-8") as stream:
-            dataset = Dataset.from_records(json.loads(line) for line in stream)
-        result = evaluator.run(dataset)
+        result = evaluator.run(read_jsonl_dataset(args.input))
         print(result.to_json(include_inputs=False))
         return 0 if result.run_status == "completed" else 1
     except KeyboardInterrupt:

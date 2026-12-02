@@ -5,6 +5,7 @@ import pytest
 
 from tallyjudge import (
     Dataset,
+    EvaluationAborted,
     Evaluator,
     Suite,
     create_language_model,
@@ -74,14 +75,63 @@ def suite_file(client, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_suite_scores_and_records_its_identity(suite_file):
-    result = await Suite.load(suite_file).arun()
+async def test_suite_scores_and_records_its_identity(suite_file, tmp_path):
+    store = create_storage_backend("storage.local.jsonl", root=tmp_path / "runs")
+    result = await Suite.load(suite_file).arun(backend=store, include_inputs=False)
     assert result.rows[0].metrics["grounded"].value == 0.5
     assert result.metadata["suite"] == {
         "id": "suite.library.grounding",
         "revision": "1",
     }
     assert result.execution_config["max_concurrency"] == 2
+    assert result.input_for("hours") == ROW
+    saved = store.load_run(result.run_id)
+    assert saved.inputs is None
+    details = saved.row_for("hours").metrics["grounded"].details
+    assert details["statements"][1]["reason"] == "公告未提"
+
+
+def test_aborted_suite_omits_inputs_from_storage(suite_file, tmp_path):
+    overlay = tmp_path / "fail-fast.toml"
+    overlay.write_text('[execution]\nfailure_policy = "raise"\n', encoding="utf-8")
+    (tmp_path / "judge.jsonl").write_text("", encoding="utf-8")
+    store = create_storage_backend("storage.local.jsonl", root=tmp_path / "runs")
+
+    with pytest.raises(EvaluationAborted) as caught:
+        Suite.load(suite_file, overlay).run(backend=store, include_inputs=False)
+
+    partial = caught.value.partial_result
+    assert partial.input_for("hours") == ROW
+    saved = store.load_run(partial.run_id)
+    assert saved.run_status == "aborted" and saved.inputs is None
+
+
+@pytest.mark.asyncio
+async def test_cancelled_suite_omits_inputs_from_storage(
+    suite_file, tmp_path, monkeypatch
+):
+    from tallyjudge.plugins.models.replay import ReplayLanguageModel
+
+    started = asyncio.Event()
+
+    async def wait_for_cancellation(self, prompt, response_model):
+        started.set()
+        await asyncio.Future()
+
+    monkeypatch.setattr(ReplayLanguageModel, "agenerate", wait_for_cancellation)
+    root = tmp_path / "runs"
+    store = create_storage_backend("storage.local.jsonl", root=root)
+    task = asyncio.create_task(
+        Suite.load(suite_file).arun(backend=store, include_inputs=False)
+    )
+    await asyncio.wait_for(started.wait(), 3)
+    task.cancel("caller cancellation")
+    with pytest.raises(asyncio.CancelledError, match="caller cancellation"):
+        await task
+
+    [archive] = root.glob("run-*.jsonl")
+    saved = store.load_run(archive.stem.removeprefix("run-"))
+    assert saved.run_status == "cancelled" and saved.inputs is None
 
 
 @pytest.mark.asyncio
@@ -141,4 +191,6 @@ def test_command_line_shows_and_runs_a_suite(suite_file, tmp_path, capsys):
     )
     printed = json.loads(capsys.readouterr().out)
     stored = create_storage_backend("storage.local.jsonl", root=tmp_path / "runs")
-    assert stored.load_run(printed["run_id"]).summary["grounded"]["mean"] == 0.5
+    saved = stored.load_run(printed["run_id"])
+    assert "inputs" not in printed and saved.input_for("hours") == ROW
+    assert saved.summary["grounded"]["mean"] == 0.5

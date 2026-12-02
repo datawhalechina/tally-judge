@@ -431,6 +431,8 @@ tallyjudge suite run suite.toml --overlay other-judge.toml --store runs
 
 运行结果的 `metadata` 里记录脚本的 `id`、`revision`，脚本在 Git 仓库里时还会记录当前提交。在 Python 里用 `Suite.load("suite.toml").run()` 得到同样的结果。
 
+如需在存档中省略原始样本，给 `tallyjudge run` 或 `tallyjudge suite run` 加上 `--no-inputs`。Python 中使用 `suite.run(backend=store, include_inputs=False)`。应用输出、评分理由和详情仍会保存。
+
 ## 保存、读取与对照
 
 结果可以保存到本地目录，在另一个进程中按运行 ID 读回，再按样本 ID 逐行对照两次运行。读取不需要重新创建模型。

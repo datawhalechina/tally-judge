@@ -46,7 +46,7 @@ dataset = Dataset.from_records(rows)
 | `wrapped.run(dataset, *, metrics=(), collector=None, **options)`、`await wrapped.arun(...)` | 对每条样本先运行应用，再评估成功返回的输出。可传 `config`、`backend`、`include_inputs`、`event_sink`、`cache`，语义同 `Evaluator`。 |
 | `Suite.load(path, *overlays)` | 读取 UTF-8 TOML，按传入顺序覆盖配置。 |
 | `suite.effective_config()` | 返回已合并的配置字典。 |
-| `suite.run(*, backend=None)`、`await suite.arun(*, backend=None)` | 根据配置创建模型、指标和可选的应用运行器，返回 `RunResult`。 |
+| `suite.run(*, backend=None, include_inputs=True)`、`await suite.arun(*, backend=None, include_inputs=True)` | 根据配置创建模型、指标和可选的应用运行器，返回 `RunResult`。传入 `backend` 并设置 `include_inputs=False`，正常完成和中断时写入的存档都会省略原始样本。内存中的结果仍保留输入。 |
 
 在已有事件循环的环境（例如异步服务或 Notebook）中使用 `await ...arun(...)`。一次应用返回的 `response` 会覆盖该条样本的同名输出列。问题与评分依据由数据集提供：参数名或映射后的列名为 `user_input`、`reference`、`rubrics`，或以 `reference_`、`expected_`、`forbidden_` 开头时，评分只从原始样本取值。
 

@@ -55,9 +55,8 @@ class ClientTransport:
             self._loop = loop
         elif self._loop is not loop:
             raise ClientLoopError(
-                "This model's client is bound to another event loop. Create the "
-                "client and model inside one asyncio.run(main()) and await arun "
-                "there, instead of calling the synchronous run() repeatedly."
+                "This model's client is bound to another event loop. "
+                "Use the same event loop for all requests made with this model and client."
             )
 
         with record_request(self.kind, records) as record:

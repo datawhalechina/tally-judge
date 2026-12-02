@@ -133,6 +133,22 @@ def test_construction_errors_preserve_cause_and_plugin_id():
     assert caught.value.__cause__ is original
 
 
+def test_registered_event_sink_requires_its_declared_id():
+    class Recorder:
+        def emit(self, event):
+            pass
+
+    class MislabeledRecorder(Recorder):
+        plugin_id = "event.test.other"
+
+    for factory in (Recorder, MislabeledRecorder):
+        spec = PluginSpec("event.test.recorder", "event", 1, factory)
+        registry = PluginRegistry([spec])
+        with pytest.raises(PluginError) as caught:
+            registry.create(spec.id)
+        assert spec.id in str(caught.value)
+
+
 def test_missing_named_scorer_fails_at_construction():
     class Incomplete(MetricBase):
         spec = MetricSpec("metric.test.incomplete", "1", {})

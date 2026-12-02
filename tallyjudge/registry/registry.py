@@ -69,7 +69,7 @@ def _model(method: str) -> Callable[[Any, str], bool]:
 
 def _implements(contract: type) -> Callable[[Any, str], bool]:
     return lambda plugin, plugin_id: (
-        isinstance(plugin, contract) and plugin.plugin_id == plugin_id
+        isinstance(plugin, contract) and getattr(plugin, "plugin_id", None) == plugin_id
     )
 
 
@@ -232,7 +232,7 @@ class PluginRegistry:
         return metric_spec
 
     def create(self, plugin_id: str, **config: Any) -> Any:
-        """Construct a registered plugin selected by ID."""
+        """Construct a registered plugin, raising PluginError for a mismatched contract or ID."""
         return self._construct(self._get(plugin_id), config)
 
     def create_for_kind(self, kind: str, plugin_id: str, /, **config: Any) -> Any:

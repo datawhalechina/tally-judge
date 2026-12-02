@@ -1,4 +1,3 @@
-import json
 import subprocess
 import tomllib
 from contextlib import AsyncExitStack
@@ -8,10 +7,10 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from tallyjudge.api._dataset import read_jsonl_dataset
 from tallyjudge.api.evaluator import Evaluator
 from tallyjudge.engine.config import ExecutionConfig
 from tallyjudge.registry import registry
-from tallyjudge.sdk.dataset import Dataset
 from tallyjudge.sdk.metrics import MetricBinding
 from tallyjudge.sdk.results import RunResult
 from tallyjudge.sdk.storage import StorageBackend
@@ -85,16 +84,14 @@ class Suite:
             pass
         return metadata
 
-    def _dataset(self) -> Dataset:
-        source = self.config.dataset
-        with (self.root / source.path).open(encoding="utf-8") as stream:
-            return Dataset.from_records(
-                (json.loads(line) for line in stream if line.strip()),
-                id_field=source.id_field,
-            )
+    async def arun(
+        self, *, backend: StorageBackend | None = None, include_inputs: bool = True
+    ) -> RunResult:
+        """Run the suite and record its ID and revision.
 
-    async def arun(self, *, backend: StorageBackend | None = None) -> RunResult:
-        """Build the declared plugins, run the suite and record its ID and revision."""
+        With a backend, include_inputs controls whether the saved run contains
+        the original samples. The returned result retains them in memory.
+        """
         async with AsyncExitStack() as stack:
             models: dict[str, Any] = {}
 
@@ -150,11 +147,21 @@ class Suite:
                 bindings,
                 config=ExecutionConfig(**self.config.execution),
                 backend=backend,
+                include_inputs=include_inputs,
             )
-            return await evaluator._arun(
-                self._dataset(), None, runner, self._metadata()
+            source = self.config.dataset
+            dataset = read_jsonl_dataset(
+                self.root / source.path, id_field=source.id_field
             )
+            return await evaluator._arun(dataset, None, runner, self._metadata())
 
-    def run(self, *, backend: StorageBackend | None = None) -> RunResult:
-        """Run the suite synchronously. Use arun inside an active event loop."""
-        return run_sync(lambda: self.arun(backend=backend), "arun")
+    def run(
+        self, *, backend: StorageBackend | None = None, include_inputs: bool = True
+    ) -> RunResult:
+        """Run synchronously, optionally omitting original samples from storage.
+
+        Use arun inside an active event loop.
+        """
+        return run_sync(
+            lambda: self.arun(backend=backend, include_inputs=include_inputs), "arun"
+        )
