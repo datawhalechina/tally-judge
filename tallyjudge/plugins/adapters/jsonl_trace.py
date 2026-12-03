@@ -1,14 +1,12 @@
 import json
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
-
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.workflow import WorkflowTrace
 
 
-class JsonlTraceConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class JsonlTraceConfig(EmptyConfig):
     run_id: str | None = None
 
 

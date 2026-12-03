@@ -4,6 +4,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter
 
 from tallyjudge.plugins._prompting import StructuredPrompt
 from tallyjudge.plugins.metrics._judge import ModelJudge, binary_verdict
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.dataset import canonical_sha256
 from tallyjudge.sdk.metrics import MetricSpec
 from tallyjudge.sdk.models import LanguageModel
@@ -71,8 +72,7 @@ class ConversationPrompt(StructuredPrompt[ConversationInput, ConversationOutput]
     ]
 
 
-class ConversationCriteriaConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class ConversationCriteriaConfig(EmptyConfig):
     criteria: str = Field(min_length=1)
 
 

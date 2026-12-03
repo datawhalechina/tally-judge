@@ -4,8 +4,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
-
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.workflow import WorkflowStep, WorkflowTrace
 
@@ -69,8 +68,7 @@ def _ordered_spans(
     return ordered
 
 
-class OpenInferenceTraceConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class OpenInferenceTraceConfig(EmptyConfig):
     include_content: bool = False
     run_id: str | None = None
 

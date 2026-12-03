@@ -22,7 +22,6 @@ ALLOWED_IMPORTS_BY_FILE = {
         "plugins.optimization.contract.PromptOptimizer",
         "plugins.synthesis.contract.Synthesizer",
     },
-    "api/metrics.py": {"plugins.metrics.custom.FunctionMetric"},
     "plugins/optimization/_experiment.py": {
         "engine.config.ExecutionConfig",
         "engine.scheduler.run_tasks",
@@ -31,6 +30,7 @@ ALLOWED_IMPORTS_BY_FILE = {
 PACKS = {"metrics", "synthesis", "optimization"}
 ADAPTERS = {
     "agents",
+    "runners",
     "models",
     "embeddings",
     "storage",

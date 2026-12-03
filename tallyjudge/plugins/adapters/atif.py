@@ -1,15 +1,13 @@
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
-
 from tallyjudge.plugins.adapters._source import json_document, seconds, text
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.workflow import WorkflowStep, WorkflowTrace
 
 
-class AtifTrajectoryConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class AtifTrajectoryConfig(EmptyConfig):
     include_content: bool = False
     run_id: str | None = None
 

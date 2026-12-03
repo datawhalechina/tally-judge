@@ -7,7 +7,9 @@ from enum import StrEnum
 from importlib import import_module
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict
+from pydantic import BeforeValidator
+
+from tallyjudge.sdk.config import EmptyConfig
 
 _PROCESS_WORK = 256_000_000
 
@@ -21,8 +23,7 @@ class DistanceMeasure(StrEnum):
     JARO_WINKLER = "jaro_winkler"
 
 
-class DistanceConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class DistanceConfig(EmptyConfig):
     distance_measure: Annotated[
         DistanceMeasure, BeforeValidator(lambda value: DistanceMeasure(value))
     ] = DistanceMeasure.LEVENSHTEIN

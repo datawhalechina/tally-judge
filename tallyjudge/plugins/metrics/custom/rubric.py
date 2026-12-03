@@ -6,7 +6,7 @@ default rubric. The caller's rubric order is part of the rendered prompt.
 
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from tallyjudge.plugins.metrics._judge import ModelJudge
 from tallyjudge.plugins.metrics.custom._rubric_prompts import (
@@ -19,6 +19,7 @@ from tallyjudge.plugins.metrics.custom._rubric_prompts import (
     RubricScoreOutput,
     RubricScorePrompt,
 )
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.dataset import canonical_sha256
 from tallyjudge.sdk.metrics import MetricSpec
 from tallyjudge.sdk.models import LanguageModel
@@ -35,8 +36,7 @@ _INPUTS = {
 _DEFAULTS = dict.fromkeys(_INPUTS)
 
 
-class RubricConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class RubricConfig(EmptyConfig):
     rubrics: dict[str, str] | None = None
 
 

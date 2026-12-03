@@ -1,11 +1,35 @@
 import inspect
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any, get_type_hints
+from typing import Any, get_type_hints
 
-from tallyjudge.sdk.metrics import MetricSpec
+from tallyjudge.sdk.metrics import MetricBase, MetricSpec
+from tallyjudge.sdk.results import MetricResult
+from tallyjudge.sdk.sync import invoke
 
-if TYPE_CHECKING:
-    from tallyjudge.plugins.metrics.custom import FunctionMetric
+
+class FunctionMetric(MetricBase):
+    def __init__(self, spec: MetricSpec, function: Callable[..., Any]) -> None:
+        self.spec = spec
+        self._function = function
+
+    async def ascore(self, **inputs: Any) -> MetricResult:
+        value = await invoke(self._function, **inputs)
+        return value if isinstance(value, MetricResult) else MetricResult(value)
+
+    def config_snapshot(self) -> dict[str, Any]:
+        function = getattr(
+            self._function, "__qualname__", type(self._function).__name__
+        )
+        snapshot: dict[str, Any] = {
+            "function": f"{getattr(self._function, '__module__', None)}.{function}"
+        }
+        if self.spec.output_type is str:
+            snapshot["labels"] = list(self.spec.labels)
+        elif self.spec.output_type is list:
+            snapshot["ranking_length"] = self.spec.ranking_length
+        else:
+            snapshot["value_range"] = list(self.spec.value_range)
+        return snapshot
 
 
 class FunctionMetricFactory:
@@ -13,9 +37,7 @@ class FunctionMetricFactory:
         self.function = function
         self.spec = spec
 
-    def __call__(self) -> "FunctionMetric":
-        from tallyjudge.plugins.metrics.custom import FunctionMetric
-
+    def __call__(self) -> FunctionMetric:
         return FunctionMetric(self.spec, self.function)
 
 

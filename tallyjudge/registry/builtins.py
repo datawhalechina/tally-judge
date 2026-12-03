@@ -63,7 +63,7 @@ BUILTINS = (
         "importer.deepagents.trace",
         "importer",
         1,
-        "tallyjudge.plugins.agents.deepagents:DeepAgentsTraceImporter",
+        "tallyjudge.plugins.adapters.deepagents:DeepAgentsTraceImporter",
         produces="trace",
     ),
     PluginSpec(

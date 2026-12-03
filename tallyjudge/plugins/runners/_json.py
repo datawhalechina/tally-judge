@@ -1,11 +1,10 @@
 import json
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from tallyjudge.sdk.config import EmptyConfig
 
 
-class JsonRunnerConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class JsonRunnerConfig(EmptyConfig):
     input_fields: list[str] = ["user_input"]
 
     def encode_input(self, row: dict[str, Any]) -> bytes:

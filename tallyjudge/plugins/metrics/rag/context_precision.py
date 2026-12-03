@@ -6,19 +6,19 @@ A list with no relevant verdicts makes the score undefined.
 
 import asyncio
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from tallyjudge.plugins.metrics._judge import binary_verdict
 from tallyjudge.plugins.metrics.rag._context import ContextJudge
 from tallyjudge.plugins.metrics.rag._precision_prompt import prompt
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.errors import UndefinedScore
 from tallyjudge.sdk.models import LanguageModel
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.results import MetricResult
 
 
-class ContextPrecisionConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class ContextPrecisionConfig(EmptyConfig):
     concurrency: int = Field(default=4, ge=1)
 
 

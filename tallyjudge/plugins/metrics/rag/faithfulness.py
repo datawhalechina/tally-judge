@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from tallyjudge.plugins._prompting import StructuredPrompt
 from tallyjudge.plugins.metrics._judge import ModelJudge
@@ -14,6 +14,7 @@ from tallyjudge.plugins.metrics.rag._statement_prompt import (
     StatementGeneratorPrompt as StatementGeneratorPrompt,
     generate_statements,
 )
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.errors import ModelOutputError, UndefinedScore
 from tallyjudge.sdk.metrics import MetricSpec
 from tallyjudge.sdk.models import LanguageModel
@@ -93,8 +94,7 @@ class NLIStatementPrompt(StructuredPrompt[NLIStatementInput, NLIStatementOutput]
     ]
 
 
-class FaithfulnessConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class FaithfulnessConfig(EmptyConfig):
     revision: Literal["1", "2"] = "2"
 
 

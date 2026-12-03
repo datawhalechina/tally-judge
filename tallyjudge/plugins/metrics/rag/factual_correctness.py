@@ -66,23 +66,21 @@ class FactualCorrectnessMetric(ModelJudge):
         coverage: Granularity = "low",
     ):
         super().__init__(llm)
-        self.settings = FactualCorrectnessConfig(
+        self.config = FactualCorrectnessConfig(
             mode=mode, beta=beta, atomicity=atomicity, coverage=coverage
         )
         claim_prompt, self._nli = prompts()
-        self._decomposition = claim_prompt(
-            self.settings.atomicity, self.settings.coverage
-        )
+        self._decomposition = claim_prompt(self.config.atomicity, self.config.coverage)
 
     def config_snapshot(self) -> dict[str, Any]:
-        return {**super().config_snapshot(), **self.settings.model_dump()}
+        return {**super().config_snapshot(), **self.config.model_dump()}
 
     async def _support_rate(self, text: str, evidence: str, empty_claims: str) -> float:
         template = self._decomposition
         sample = template.input_model(
             response=text,
-            atomicity=self.settings.atomicity,
-            coverage=self.settings.coverage,
+            atomicity=self.config.atomicity,
+            coverage=self.config.coverage,
         )
         claims = (
             await self._ask(template.render(sample), template.output_model)
@@ -97,7 +95,7 @@ class FactualCorrectnessMetric(ModelJudge):
         return supported / (len(reply.statements) + 1e-8)
 
     async def ascore(self, response: str, reference: str) -> MetricResult:
-        mode = self.settings.mode
+        mode = self.config.mode
         if mode == "recall":
             score = await self._support_rate(
                 reference, response, "no_reference_statements"
@@ -110,5 +108,5 @@ class FactualCorrectnessMetric(ModelJudge):
                 recall = await self._support_rate(
                     reference, response, "no_reference_statements"
                 )
-                score = _f_beta(score, recall, self.settings.beta)
+                score = _f_beta(score, recall, self.config.beta)
         return MetricResult(round(score * 100) / 100)

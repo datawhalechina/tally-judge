@@ -1,15 +1,15 @@
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.dataset import canonical_json
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.results import RowResult, RunResult, aggregate
 
 
-class ByFieldConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class ByFieldConfig(EmptyConfig):
     field: str = Field(min_length=1)
 
 

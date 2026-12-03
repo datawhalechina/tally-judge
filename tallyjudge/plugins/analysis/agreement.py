@@ -2,14 +2,14 @@ from collections.abc import Sequence
 from statistics import mean
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.results import RunResult
 
 
-class AgreementConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class AgreementConfig(EmptyConfig):
     metric: str = Field(min_length=1)
     field: str = Field(min_length=1)
     tolerance: float = Field(default=0.0, ge=0)

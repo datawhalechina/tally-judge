@@ -1,14 +1,12 @@
 from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
-
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.plugin import Plugin
 from tallyjudge.sdk.workflow import WorkflowStep, WorkflowTrace
 
 
-class LangChainTraceConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class LangChainTraceConfig(EmptyConfig):
     include_content: bool = False
     run_id: str | None = None
 

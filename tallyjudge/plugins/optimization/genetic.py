@@ -35,7 +35,7 @@ class GeneticOptimizer(OptimizerBase):
     plugin_id = "optimization.prompt.genetic"
 
     async def search(self, training: Training) -> None:
-        rng = random.Random(self.settings.seed)
+        rng = random.Random(self.config.seed)
         examples = [
             {"user_input": row["user_input"], "reference": row["reference"]}
             for row in training.train.records
@@ -63,7 +63,7 @@ class GeneticOptimizer(OptimizerBase):
             return result.data.instruction
 
         population = [training.original]
-        for _ in range(max(1, (self.settings.max_candidates - 1) // 3)):
+        for _ in range(max(1, (self.config.max_candidates - 1) // 3)):
             sample = rng.sample(examples, min(3, len(examples)))
             candidate = await propose(
                 "Infer a general instruction from these labeled examples.",
@@ -74,7 +74,7 @@ class GeneticOptimizer(OptimizerBase):
                 population.append(candidate)
         next_population = []
         for parent in population:
-            if len(training.scores) >= self.settings.max_candidates:
+            if len(training.scores) >= self.config.max_candidates:
                 return
             feedback_examples = []
             for example, row in zip(examples, training.runs[parent].rows, strict=True):
@@ -130,7 +130,7 @@ class GeneticOptimizer(OptimizerBase):
         for parent in next_population:
             if (
                 len(next_population) < 2
-                or len(training.scores) >= self.settings.max_candidates
+                or len(training.scores) >= self.config.max_candidates
             ):
                 break
             other = min(

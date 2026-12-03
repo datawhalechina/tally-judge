@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.dataset import canonical_sha256
 from tallyjudge.sdk.errors import ModelError
 from tallyjudge.sdk.gate import current_case_id
@@ -16,8 +17,7 @@ from tallyjudge.sdk.prompts import PromptInput
 from tallyjudge.sdk.usage import Tracking, UsageSummary
 
 
-class ReplayConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class ReplayConfig(EmptyConfig):
     path: Path | str
 
 

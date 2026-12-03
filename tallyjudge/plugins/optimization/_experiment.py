@@ -41,14 +41,14 @@ class Training:
         metric: MetricBinding,
         train: Dataset,
         budget: RequestBudget,
-        settings: OptimizationConfig,
+        config: OptimizationConfig,
     ):
         self.original = self.best = instruction
         self.model = model
         self.metric = metric
         self.train = train
         self.budget = budget
-        self.settings = settings
+        self.config = config
         self.runs: dict[str, RunResult] = {}
         self.scores: dict[str, float | None] = {}
 
@@ -89,10 +89,7 @@ class Training:
         )
 
     async def consider(self, instruction: str) -> None:
-        if (
-            instruction in self.scores
-            or len(self.scores) >= self.settings.max_candidates
-        ):
+        if instruction in self.scores or len(self.scores) >= self.config.max_candidates:
             return
         run = await self.evaluate(instruction, self.train)
         summary = run.summary[self.metric.key]
@@ -118,7 +115,7 @@ class OptimizerBase(PromptOptimizerBase):
     def __init__(self, *, llm: LanguageModel, **settings: Any):
         if llm.usage_tracking != "per_request":
             raise ValueError("Optimization requires a per_request model")
-        self.model, self.settings = gated(llm), OptimizationConfig(**settings)
+        self.model, self.config = gated(llm), OptimizationConfig(**settings)
 
     @abstractmethod
     async def search(self, training: Training) -> None: ...
@@ -150,10 +147,10 @@ class OptimizerBase(PromptOptimizerBase):
             partitions.append({row["case_id"] for row in dataset.manifest})
         if partitions[0] & partitions[1]:
             raise ValueError("Training and holdout case IDs overlap")
-        budget = RequestBudget(self.settings.max_requests)
-        t = Training(instruction, self.model, binding, train, budget, self.settings)
+        budget = RequestBudget(self.config.max_requests)
+        t = Training(instruction, self.model, binding, train, budget, self.config)
         config = {
-            **self.settings.model_dump(),
+            **self.config.model_dump(),
             "id": self.plugin_id,
             "model": self.model.config_snapshot(),
             "model_id": self.model.plugin_id,
@@ -162,14 +159,14 @@ class OptimizerBase(PromptOptimizerBase):
         }
         try:
             with budget.activate():
-                budget.limit = max(0, self.settings.max_requests - 2 * len(holdout))
+                budget.limit = max(0, self.config.max_requests - 2 * len(holdout))
                 try:
                     await t.consider(instruction)
-                    if self.settings.max_candidates > 1:
+                    if self.config.max_candidates > 1:
                         await self.search(t)
                 except RequestLimitReached:
                     pass
-                budget.limit = self.settings.max_requests
+                budget.limit = self.config.max_requests
                 left = await t.evaluate(instruction, holdout)
                 right = await t.evaluate(t.best, holdout)
         finally:

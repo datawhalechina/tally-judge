@@ -18,6 +18,7 @@ from pydantic import (
 
 from tallyjudge.plugins._prompting import StructuredPrompt
 from tallyjudge.plugins.metrics._judge import ModelJudge
+from tallyjudge.sdk.config import EmptyConfig
 from tallyjudge.sdk.dataset import canonical_sha256
 from tallyjudge.sdk.metrics import MetricSpec
 from tallyjudge.sdk.models import LanguageModel
@@ -26,8 +27,7 @@ from tallyjudge.sdk.prompts import PromptInput
 from tallyjudge.sdk.results import MetricResult
 
 
-class JudgeConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class JudgeConfig(EmptyConfig):
     criteria: str = Field(min_length=1)
     strictness: int = Field(default=1, gt=0)
 
