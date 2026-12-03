@@ -5,11 +5,11 @@ sidebar:
 description: 用评分缓存跳过已经算出的分数，只为限流或超时的题重新请求裁判。
 ---
 
-用裁判模型评一千道题，中途有三十道遇到限流。内置的 OpenAI 兼容适配器不会自动重试失败的请求，这三十道题会记为 `model_error`，其余题照常得分。给 `Evaluator` 配一个评分缓存后，再跑一遍同样的评测，已经得分的题直接读缓存，只有失败的题会重新请求裁判。
+用裁判评一千条对话，其中三十条遇到限流，怎样只为失败的请求再付一次调用成本？下面用三条自带的 `messages` 样本和预设模型回复复现限流，无需服务密钥。给评测加上评分缓存后，第二轮只补跑上一轮失败的样本。
 
 ## 补跑一道限流的题
 
-下面的示例用测试客户端代替真实服务，按顺序排好四次应答，其中第二次模拟限流。整段代码离线运行，保存为 `retry_failed.py` 后执行 `python retry_failed.py`。
+在空目录里把代码保存为 `retry_failed.py` 并运行 `python retry_failed.py`，这样首次运行会创建新的 `scores.sqlite`。测试客户端按顺序排好四次应答，其中第二次模拟限流。
 
 ```python
 import asyncio
@@ -76,7 +76,9 @@ asyncio.run(main())
 第 2 轮：请求 1 次，覆盖率 100%，命中缓存 [True, False, True]
 ```
 
-第一轮里 `b` 的请求失败，`a` 和 `c` 的分数写入 `scores.sqlite`。第二轮只为 `b` 发了一次请求。循环只在出现 `model_error` 或 `timeout` 时继续，因为缺字段这类 `validation_error` 重跑多少次都不会变。换成真实服务时，把 `ScriptedClient()` 换成 `AsyncOpenAI()`，把等待时间调到服务的限流窗口以上。
+第一轮里 `b` 的请求失败，`a` 和 `c` 的分数写入 `scores.sqlite`。第二轮只为 `b` 发了一次请求。循环只在出现 `model_error` 或 `timeout` 时继续，遇到缺字段的 `validation_error` 要先改正样本。
+
+内置的 OpenAI 兼容适配器会将限流请求记为 `model_error`。换成真实服务时，把 `ScriptedClient()` 换成 `AsyncOpenAI()`，把等待时间调到服务的限流窗口以上。
 
 终端里还会出现一条 `Model scoring failed` 日志和对应的异常栈，它来自第一轮失败的那次请求。
 
@@ -93,7 +95,7 @@ asyncio.run(main())
 
 只有 `success` 且有值的评分会写入缓存。`error`、`undefined`、`timeout` 都不缓存，下一次运行会重新计算。命中缓存的评分 `cache_hit` 为 `True`，它没有产生请求，`usage` 为 `None`。
 
-缓存文件可以跨进程、跨天复用。更换裁判模型或指标参数后不需要清空它，新旧两种配置的分数各自保存。
+缓存文件可以跨进程、跨天复用。更换裁判模型或指标参数后，新旧配置的分数各自保存。要在本地修改计分公式，复用同一批裁判原始回答来验证结果，可以[录制并离线回放裁判回答](/evaluate/runs/ci#没有密钥时回放裁判回答)。
 
 ## 应用的输出不在缓存里
 
@@ -116,7 +118,9 @@ for row in run.rows:
 scored = Evaluator(metrics, cache=cache).run(Dataset.from_records(records))
 ```
 
-这里的 `run` 是保留了原始样本的应用运行结果，`metrics` 和 `cache` 是你已创建的指标与缓存。只把应用负责生成的列列入 `output_fields`，样本 ID、问题和参考答案取自原运行。导出时跳过应用失败或主动跳过的样本，因此新运行的覆盖率以导出的样本数为分母。要核对整批题的覆盖率，请查看原运行的 `summary`。把 `records` 写成 JSONL 后，也可以交给[配置文件](/evaluate/runs/suites)反复评分。
+这里的 `run` 是保留了原始样本的应用运行结果，`metrics` 和 `cache` 是已创建的指标与缓存。只把应用负责生成的列列入 `output_fields`，样本 ID、问题和参考答案取自原运行。
+
+导出时跳过应用失败或主动跳过的样本，新运行的覆盖率以导出的样本数为分母。要核对整批题的覆盖率，请查看原运行的 `summary`。把 `records` 写成 JSONL 后，也可以交给[配置文件](/evaluate/runs/suites)反复评分。
 
 ## 减少限流
 
@@ -127,4 +131,4 @@ scored = Evaluator(metrics, cache=cache).run(Dataset.from_records(records))
 | 缩短单次请求的等待 | 创建模型时的 `request_timeout`，默认 60 秒。 |
 | 先估算请求量 | 按[每个指标的请求次数](/evaluate/reference/judge-prompts#每个指标会请求几次裁判)乘以样本数。 |
 
-[内置插件清单](/evaluate/reference/plugins)列出了缓存和模型适配器的全部参数，[结果与状态码](/evaluate/reference/status)解释了每种失败类别。
+[内置插件清单](/plugins/catalog)列出了缓存和模型适配器的全部参数，[结果与状态码](/evaluate/reference/status)解释了每种失败类别。

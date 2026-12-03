@@ -3,7 +3,7 @@ title: SDK 契约与扩展种类
 description: 选择扩展种类，了解 TallyJudge SDK 的接口边界、版本和插件发现方式。
 ---
 
-给团队加一个评分公式时，可以先写一个 Python 类，直接交给 `Evaluator`。需要在多个项目间复用，或希望用户按 ID 从命令行调用时，再把它打成带插件入口的包。仓库里的[答案长度比示例](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)包含这两种用法需要的全部文件。
+给团队加一个评分公式，可以先用一条实际回答和一条参考答案在本地验证。仓库里的长度比示例无需模型密钥，既可直接交给 `Evaluator`，也可以打成插件包，供其他项目按 ID 调用。[答案长度比示例](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)
 
 ## 从你要扩展的能力开始
 
@@ -29,7 +29,7 @@ description: 选择扩展种类，了解 TallyJudge SDK 的接口边界、版本
 | `runner` | 用一行输入调用被测应用，返回它产生的字段 | `Runner` |
 | `analyzer` | 读取一次或多次运行结果，产出报告 | `Analyzer` |
 
-指标和模型各有一页开发指南。其余种类目前没有单独的指南，实现时对照上表的契约、[内置插件清单](/evaluate/reference/plugins)里同类插件的参数，以及 `tallyjudge/plugins/` 下对应的内置实现。
+指标和模型各有一页开发指南。其余种类目前没有单独的指南，实现时对照上表的契约、[内置插件清单](/plugins/catalog)里同类插件的参数，以及 `tallyjudge/plugins/` 下对应的内置实现。
 
 ## 声明依赖
 

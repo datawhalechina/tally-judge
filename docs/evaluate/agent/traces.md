@@ -3,9 +3,7 @@ title: 从日志核对工具参数
 description: 把逐步记录的 JSONL 日志导入为 Agent 轨迹，对同一笔退款分别核对工具名称与订单号。
 ---
 
-用户要退的是订单 42。Agent 调用了查询和退款两个工具，两次都执行成功。如果它把退款发到了订单 24，只核对工具名称就会漏掉这个错误。
-
-以下示例只需基础包，在本地导入日志并评分。
+用户要退订单 42，Agent 却给订单 24 提交了退款请求。即使两个工具都执行成功，核对实参仍能发现问题。准备一次运行的工具调用日志和期望的订单号即可，本例自带 JSONL 记录，用基础包在本地评分，无需密钥。
 
 ## 导入一次运行的日志
 
@@ -46,19 +44,18 @@ print(scores[arguments.spec.id].details)    # {'unmatched': ['submit_refund']}
 
 ## 手头是其他格式时
 
-用 `create_importer(插件ID).convert(source)` 导入已有记录。按原始格式选择 `source`，再按返回类型接入评分。
+用 `create_importer(插件ID).convert(source)` 导入已有记录。下列导入器都返回一条 `WorkflowTrace`。与退款示例一样，将 `trace.model_dump(mode="json")` 填入样本的 `trace` 字段。
 
-| 原始格式 | 插件 ID | 传给 `convert` 的输入 | 返回类型 |
-| --- | --- | --- | --- |
-| 逐步记录的 JSONL | `importer.jsonl.trace` | 一次运行的日志文件路径，如上面的 `refund-42.jsonl` | `WorkflowTrace` |
-| LangChain v2 | `importer.langchain.trace` | 一次运行的事件字典序列 | `WorkflowTrace` |
-| Deep Agents 的 LangChain v2 事件 | `importer.deepagents.trace` | 一次运行的事件字典序列，含要核对的子调用 | `WorkflowTrace` |
-| Dify Agent 单轮流式事件 | `importer.dify.trace` | 按顺序解码为字典的事件 | `WorkflowTrace` |
-| 带 OpenInference 属性的 OTLP JSON | `importer.otlp.openinference` | 含单条轨迹的 OTLP 导出字典 | `WorkflowTrace` |
-| ATIF 轨迹 | `importer.atif.trajectory` | 单条轨迹的 JSON 文件路径或字典 | `WorkflowTrace` |
-| Inspect AI 评测日志 | `importer.inspect.log` | 含 `samples` 的 JSON 文件路径或字典 | `list[dict]`，每个样本一条记录 |
+| 插件 ID | 传给 `convert` 的一次运行记录 |
+| --- | --- |
+| `importer.jsonl.trace` | 逐步记录的 JSONL 文件路径，如 `refund-42.jsonl` |
+| `importer.langchain.trace` | LangChain v2 事件字典序列 |
+| `importer.deepagents.trace` | Deep Agents 的 LangChain v2 事件序列，包含要核对的子调用 |
+| `importer.dify.trace` | Dify Agent 单轮流式事件，按接收顺序解码为字典 |
+| `importer.otlp.openinference` | 含单条轨迹、带 OpenInference 属性的 OTLP 导出字典 |
+| `importer.atif.trajectory` | ATIF 轨迹的 JSON 文件路径或字典 |
 
-拿到 `WorkflowTrace` 后，像上面的退款示例一样，用 `trace.model_dump(mode="json")` 填入样本的 `trace` 字段。Inspect AI 的返回值已经包含 `case_id`、`response` 和 `trace`，可直接创建数据集。用 Inspect 日志核对工具参数时，设置 `include_content=True`，再按 `case_id` 将验收样本里的 `expected_calls` 加入对应记录。
+**Inspect AI** 日志可包含多个样本。`importer.inspect.log` 接收含 `samples` 的 JSON 文件路径或字典，返回已有 `case_id`、`response` 和 `trace` 的记录列表，可直接创建数据集。核对工具参数时设置 `include_content=True`，再按 `case_id` 补上验收样本里的 `expected_calls`。
 
 ```python
 from tallyjudge import Dataset, create_importer

@@ -1,15 +1,12 @@
 import importlib
+from itertools import groupby
 from pathlib import Path
 
-from tallyjudge.registry import registry
+from tallyjudge.registry import PluginRegistry
+from tallyjudge.registry.builtins import BUILTINS
 
-TARGET = (
-    Path(__file__).resolve().parents[1]
-    / "docs"
-    / "evaluate"
-    / "reference"
-    / "plugins.md"
-)
+TARGET = Path(__file__).resolve().parents[1] / "docs" / "plugins" / "catalog.md"
+registry = PluginRegistry(BUILTINS)
 SECTIONS = {
     "model": "语言模型",
     "embedding": "嵌入模型",
@@ -70,16 +67,9 @@ title: 内置插件清单
 description: 按种类列出随 TallyJudge 安装的插件 ID、构造参数和所需扩展。
 ---
 
-每个插件都按 ID 创建，例如 `create_runner("runner.http.json", url=...)`。“构造参数”一列中，带等号的参数有默认值，其余必填。“扩展”一列非空时，先安装同名的[可选依赖](/evaluate/installation#按任务安装可选依赖)。36 项指标的参数和计分方式单独列在[内置指标速查](/evaluate/reference/metrics)。
+从本页查随 TallyJudge 提供的插件 ID。逐题调用应用时，查[运行器](#运行器)和[HTTP 与命令行协议](/plugins/runners)。处理现成的日志或文档时，查[导入器](#导入器)。要列出当前环境中的第三方插件，见[查看已安装的插件](/plugins/usage)。
 
-要确认当前环境实际能发现哪些插件，运行下面的代码。第三方包注册的插件也会出现在结果里。
-
-```python
-from tallyjudge.registry import registry
-
-for plugin in registry.list():
-    print(plugin.kind, plugin.id)
-```
+每个插件下列出用途和构造参数。带等号的参数有默认值，其余参数必填。如果条目列出扩展，请先安装对应的[可选依赖](/evaluate/installation#按任务安装可选依赖)。
 
 这一页由 `python tools/gen_plugins_doc.py` 生成。
 """
@@ -113,22 +103,44 @@ def arguments(spec) -> str:
     return "、".join(f"`{name}`" for name in names) or "无"
 
 
-def table(kind: str) -> str:
-    rows = "".join(
-        f"| `{spec.id}` | {PURPOSE[spec.id]} | {arguments(spec)} "
-        f"| {f'`{spec.install_extra}`' if spec.install_extra else ''} |\n"
-        for spec in sorted(registry.list(kind=kind), key=lambda spec: spec.id)
-    )
-    return (
-        f"\n## {SECTIONS[kind]}\n\n用 `{FACTORY[kind]}` 创建。\n\n"
-        "| 插件 ID | 用途 | 构造参数 | 扩展 |\n"
-        "| --- | --- | --- | --- |\n" + rows
-    )
+def plugin_section(kind: str) -> str:
+    entries = [f"\n## {SECTIONS[kind]}\n\n用 `{FACTORY[kind]}` 创建。"]
+    for spec in sorted(registry.list(kind=kind), key=lambda spec: spec.id):
+        entry = (
+            f"**`{spec.id}`**\n\n{PURPOSE[spec.id]}\n\n- 构造参数：{arguments(spec)}"
+        )
+        if spec.install_extra:
+            entry += f"\n- 扩展：`{spec.install_extra}`"
+        entries.append(entry)
+    return "\n\n".join(entries) + "\n"
+
+
+def metric_index() -> str:
+    sections = [
+        "\n## 评分指标",
+        "按领域展开完整的指标 ID。点击指标可查看输入字段、模型依赖、分数含义和单条样本的调用示例。",
+    ]
+    ids = sorted(spec.id for spec in registry.list(kind="metric"))
+    for prefix, group in groupby(ids, key=lambda name: name.rsplit(".", 1)[0]):
+        links = [
+            f"- [`{name}`](/evaluate/reference/metrics#{name.replace('.', '')})"
+            for name in group
+        ]
+        sections.append(
+            f"<details>\n<summary>{prefix}（{len(links)} 项）</summary>\n\n"
+            + "\n".join(links)
+            + "\n\n</details>"
+        )
+    return "\n\n".join(sections) + "\n"
 
 
 if __name__ == "__main__":
     described = {spec.id for spec in registry.list() if spec.kind != "metric"}
     assert described == set(PURPOSE), described ^ set(PURPOSE)
     TARGET.write_text(
-        HEAD + "".join(table(kind) for kind in SECTIONS) + TAIL, encoding="utf-8"
+        HEAD
+        + "".join(plugin_section(kind) for kind in SECTIONS)
+        + metric_index()
+        + TAIL,
+        encoding="utf-8",
     )

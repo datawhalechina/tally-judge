@@ -3,16 +3,22 @@ title: 从知识库生成题集并评测 RAG
 description: 从知识库切片生成带参考答案的题集，接入实际检索和作答函数并评测。
 ---
 
-只有知识库、还没有标准问答时，可以先从切片生成问题和参考答案。然后让被测系统逐题检索、作答，分别检查它找回了多少参考证据，以及回答是否有实际召回内容作为依据。已有题集的读者可以直接从第二步开始。
+出题脚本自带两个有唯一 ID 的知识库切片，评分时还要接入自己的检索和作答函数。两步都使用在线模型，请安装 `openai` 扩展，并按 [RAG 快速开始](/evaluate/rag/quickstart)设置模型名与密钥。已有附参考证据的题集时，可以从第二步开始。
 
-下面的出题和作答步骤需要 `openai` 扩展，并按 [RAG 快速开始](/evaluate/rag/quickstart)在终端设置模型名与密钥。下载的 Python 示例自带样本；正文中的函数用于接入你自己的模型和检索器。
+下面先生成题集，再让被测系统逐题检索、作答。两项指标分别回答“参考证据找齐了吗”和“给出的回答有检索文本支持吗”。
 
 ## 1. 从切片生成题集
 
-下面两条切片来自同一份退货指南。`chunk_id` 使用检索索引中的唯一标识。之后评测按 ID 比对，如果一侧用文件名、另一侧用切片编号，同一段原文也会被算成漏召回。
+将下面的代码保存为 `prepare_returns.py`。两条切片来自同一份退货指南。`chunk_id` 使用检索索引中的唯一标识。之后评测按 ID 比对，如果一侧用文件名、另一侧用切片编号，同一段原文也会被算成漏召回。
 
 ```python
-from tallyjudge import create_synthesizer
+import asyncio
+import json
+import os
+from pathlib import Path
+
+from openai import AsyncOpenAI
+from tallyjudge import create_language_model, create_synthesizer
 
 chunks = [
     {"document_id": "returns", "chunk_id": "window", "text": "签收后七天内可申请退货。"},
@@ -20,36 +26,37 @@ chunks = [
 ]
 
 
-async def make_testset(chunks, judge):
-    generator = create_synthesizer("synthesis.testset.single_hop", llm=judge, seed=7)
-    return await generator.arun(chunks, testset_size=2)
+async def prepare():
+    async with AsyncOpenAI() as client:
+        judge = create_language_model(
+            "model.openai_compatible.chat_completions", client=client,
+            model=os.environ["JUDGE_MODEL"], temperature=0.0,
+        )
+        generator = create_synthesizer("synthesis.testset.single_hop", llm=judge, seed=7)
+        testset = await generator.arun(chunks, testset_size=2)
+    path = Path("returns-testset.jsonl")
+    with path.open("w", encoding="utf-8") as stream:
+        for record in testset.to_records():
+            print(json.dumps(record, ensure_ascii=False), file=stream)
+    print("已保存", testset.generated_count, "条样本到", path)
+    for candidate in testset.candidates:
+        if candidate.error:
+            print(candidate.chunk_id, candidate.error)
+
+
+if __name__ == "__main__":
+    asyncio.run(prepare())
 ```
 
-`judge` 是已配置的语言模型。调用 `testset = await make_testset(chunks, judge)` 后，`testset.to_records()` 给出成功生成的记录。每条记录都有问题 `user_input`、参考答案 `reference`、出题所用的原文 `reference_contexts` 和对应的 `reference_context_ids`。单跳生成器每个切片最多尝试一次，这里最多两题。若实际题数较少，用 `testset.candidates` 查看每次尝试及其错误。可运行的脚本见[完整出题示例](/examples/rag_generate_testset.py)。
+运行 `python prepare_returns.py` 会写入当前目录的 `returns-testset.jsonl`，再次运行会覆盖该文件。每个切片最多尝试一次，这里最多两题。每条成功记录都有问题 `user_input`、参考答案 `reference`、参考证据原文 `reference_contexts` 和对应的 `reference_context_ids`。
 
-把生成的记录逐行保存为 UTF-8 JSONL，再逐题核对问题、参考答案和证据。保存整条记录会保留已有的 `case_id` 和参考字段。审核时可以修订答案或删除不合用的题；保留下来的题沿用原 ID。
-
-```python
-import json
-
-with open("returns-testset.jsonl", "w", encoding="utf-8") as stream:
-    for record in testset.to_records():
-        print(json.dumps(record, ensure_ascii=False), file=stream)
-```
+打开文件逐题核对问题、参考答案和证据。可以修订答案或删去不合用的题，保留下来的题沿用原 `case_id`。复跑评测时直接读取审核后的文件。
 
 ## 2. 接入实际检索和作答
 
-下次评测时，从审核后的同一份文件读回题集。这样更换检索器或回答模型时，能用相同的题目和证据逐题比较。
+将下面的评分代码保存为题集所在目录下的 `score_returns.py`。如果你已有题集，可直接将文件命名为 `returns-testset.jsonl`。每条样本至少要有问题 `user_input` 和参考切片 ID 列表 `reference_context_ids`，建议同时保留固定的 `case_id`。
 
-```python
-import json
-from tallyjudge import Dataset
-
-with open("returns-testset.jsonl", encoding="utf-8") as stream:
-    dataset = Dataset.from_records(json.loads(line) for line in stream if line.strip())
-```
-
-下面的 `ask(question)` 是你提供的异步函数。它接收一个问题字符串，用自己的索引检索，再根据命中片段作答，返回包含以下三个字段的字典。
+`from my_rag import ask` 要改成你项目中的异步函数。它接收一个问题字符串，用自己的索引检索，再根据命中片段作答，返回包含以下三个字段的字典。
 
 | 字段 | 从被测系统取什么 |
 | --- | --- |
@@ -58,39 +65,54 @@ with open("returns-testset.jsonl", encoding="utf-8") as stream:
 | `response` | 被测系统根据这些切片给出的回答字符串 |
 
 ```python
-from tallyjudge import create_metric, experiment
+import asyncio
+import json
+import os
+
+from openai import AsyncOpenAI
+from tallyjudge import Dataset, create_language_model, create_metric, experiment
+
+from my_rag import ask
 
 
-async def score_testset(dataset, ask, judge):
-    @experiment
-    async def answer(row):
-        return await ask(row["user_input"])
+@experiment
+async def answer(row):
+    return await ask(row["user_input"])
 
-    return await answer.arun(
-        dataset,
-        metrics=[
+
+async def score():
+    with open("returns-testset.jsonl", encoding="utf-8") as stream:
+        dataset = Dataset.from_records(json.loads(line) for line in stream if line.strip())
+    async with AsyncOpenAI() as client:
+        judge = create_language_model(
+            "model.openai_compatible.chat_completions", client=client,
+            model=os.environ["JUDGE_MODEL"], temperature=0.0,
+        )
+        run = await answer.arun(dataset, metrics=[
             create_metric("metric.retrieval.id_context_recall"),
             create_metric("metric.rag.faithfulness", llm=judge),
-        ],
-    )
+        ])
+    for key, summary in run.summary.items():
+        print(key, "mean", summary["mean"], "coverage", summary["coverage"])
+    return run
+
+
+if __name__ == "__main__":
+    asyncio.run(score())
 ```
 
-在异步入口中调用 `run = await score_testset(dataset, ask, judge)`。实验把原题的参考字段和 `ask` 的返回值配在一起评分。只把问题传给 `ask`，这样即使检索漏掉出题用的切片，也能看到这次漏召回对回答的影响。手头只有现成的检索文本时，可以用它们生成回答，再评测回答质量。可运行的脚本见[根据已召回片段作答的示例](/examples/rag_answer_then_score.py)。
+在该目录运行 `python score_returns.py`，终端会分两行输出指标 ID、均分和覆盖率。实验保留了原题的参考字段，发给 `ask` 的只有问题。这样就能看到系统漏掉某段参考证据时，回答究竟发生了什么变化。
+
+手头只有现成的检索文本时，也可以直接用它们生成回答并评分。见[根据已召回片段作答的示例](/examples/rag_answer_then_score.py)。
 
 ## 3. 如何读分数
 
-| 想知道什么 | 怎么看 |
-| --- | --- |
-| 找齐了出题证据吗？ | `id_context_recall` 比较参考 ID 和实际召回 ID。例如参考证据为 A、B，只命中 A，召回率就是 0.5。|
-| 回答里有多少陈述有依据？ | `faithfulness` 把回答拆成陈述，判断每条是否得到实际检索文本的支持。某些要点即使漏答，已给出的陈述仍可能全部有依据。|
-| 哪一题拉低了得分？ | 用 `run.row_for(case_id).metrics` 看该题各指标的 `status`、`value` 和 `error`。汇总时同时看 `run.summary` 里的 `mean` 和 `coverage`，前者只统计有效得分，后者给出有效得分占样本的比例。|
+- **找齐了出题证据吗？** `id_context_recall` 比较参考 ID 和实际检索到的 ID。若参考证据为 A、B，系统只找回 A，召回率就是 0.5。
+- **回答里的陈述有依据吗？** `faithfulness` 判断每条陈述是否得到实际检索文本的支持。回答可能漏答一个要点，但已给出的陈述全部有依据。
+- **哪条样本拉低了均分？** 用 `run.row_for(case_id).metrics` 查看该题各指标的 `status`、`value` 和 `error`。汇总时一起读 `mean` 和 `coverage`，前者只统计有效得分，后者表示有多少样本拿到有效分数。
 
-要检验回答是否答对参考答案，可再加 `create_metric("metric.rag.answer_accuracy", llm=judge)`。比较两种检索设置时，复用同一份 `dataset`，分别传入各自的 `ask`，便能按同一个 `case_id` 对比。其他可选指标见[指标选择](/evaluate/rag/metrics)。
+要检验回答是否答对参考答案，可在指标列表中再加 `create_metric("metric.rag.answer_accuracy", llm=judge)`。比较两种检索设置时，复用同一份审核后的 JSONL，分别运行各自的 `ask`，便能按同一个 `case_id` 对比。其他可选指标见[指标选择](/evaluate/rag/metrics)。
 
 ## 何时需要建图
 
-如果一块就能回答一道题，上面的单跳流程只需语言模型。要检验系统能否把分散在几段文字里的线索找齐，可以用证据图生成多跳题。例如第一段说明谁设计了某件物品，第二段说明这件物品在哪里，多跳题就可以把两条线索连起来。
-
-从 TallyJudge 仓库运行时，用 `uv sync --extra synthesis-graph --extra openai` 安装建图依赖和示例使用的 OpenAI 客户端，并准备一个语言模型和一个嵌入模型。已有索引切片时，使用 `build_chunk_graph(chunks, llm=judge, embeddings=embeddings)` 保留现有 ID。手头是完整文档时，将正文和文档 ID 封装为 `SourceDocument`，交给 `build_document_graph`。两个构建函数均需 `await`，都从 `tallyjudge.plugins.synthesis.transforms` 导入。
-
-把生成的图传给 `synthesis.testset.rag` 生成器的 `arun`，再将题集交给同一个 `score_testset`。这种生成器按图中可用的题型分配名额，分别向上取整，所以 `testset_size` 是目标值，实际题数以 `generated_count` 为准。代码见[完整文档与切片的建图示例](https://github.com/datawhalechina/tally-judge/blob/main/README.md#从知识库构建单轮-rag-评测集)。
+一个切片已经给出完整答案时，可以继续用上面的单跳流程。如果商品指南只给出适用条款，另一份文档才写明条款内容，就需要用两段证据共同出题。可以先离线核对两段原文怎样配对，再将生成的题集交给同一个评分脚本。见[从证据图生成多跳题](/evaluate/rag/synthesis)。

@@ -40,8 +40,7 @@ export default defineConfig({
             "/plugins",
             {
               label: "插件使用",
-              root: "/plugins/usage",
-              items: ["/plugins/usage", "/plugins/usage/agents"],
+              items: ["/plugins/catalog", "/plugins/usage", "/plugins/runners"],
             },
             {
               label: "插件开发",
@@ -59,22 +58,29 @@ export default defineConfig({
           root: "/evaluate",
           items: [
             "/evaluate",
+            "/evaluate/evaluation-flow",
+            "/evaluate/metric-selection",
             "/evaluate/installation",
             "/evaluate/quickstart",
-            "/evaluate/evaluation-flow",
             {
               label: "评测场景",
               items: [
                 {
                   label: "RAG 评测",
                   display: "group",
-                  items: ["/evaluate/rag/quickstart", "/evaluate/rag/metrics", "/evaluate/rag/workflow"],
+                  items: [
+                    "/evaluate/rag/quickstart",
+                    "/evaluate/rag/metrics",
+                    "/evaluate/rag/workflow",
+                    "/evaluate/rag/synthesis",
+                  ],
                 },
                 {
                   label: "Agent 评测",
                   display: "group",
                   items: ["/evaluate/agent", "/evaluate/agent/traces"],
                 },
+                "/evaluate/conversation",
                 "/evaluate/text2sql",
               ],
             },
@@ -85,7 +91,10 @@ export default defineConfig({
                 "/evaluate/runs/scoring-rules",
                 "/evaluate/runs/suites",
                 "/evaluate/runs/results",
+                "/evaluate/runs/analysis",
+                "/evaluate/runs/events",
                 "/evaluate/runs/cache-and-retry",
+                "/evaluate/runs/optimization",
                 "/evaluate/runs/ci",
               ],
             },
@@ -94,12 +103,10 @@ export default defineConfig({
               items: [
                 "/evaluate/reference/fields",
                 "/evaluate/reference/metrics",
-                "/evaluate/reference/plugins",
                 "/evaluate/reference/status",
                 "/evaluate/reference/api",
                 "/evaluate/reference/cli",
                 "/evaluate/reference/suite-config",
-                "/evaluate/reference/runners",
                 "/evaluate/reference/judge-prompts",
                 "/evaluate/reference/glossary",
                 "/evaluate/reference/ragas",
@@ -130,7 +137,7 @@ export default defineConfig({
   },
   search: { indexing: { includeCodeBlocks: true } },
   markdown: { code: { wrap: true } },
-  toc: { minHeadingLevel: 2, maxHeadingLevel: 2 },
+  toc: { minHeadingLevel: 2, maxHeadingLevel: 3 },
   github: { owner: "datawhalechina", repo: "tally-judge", dir: "docs" },
   footer: {
     links: [

@@ -5,7 +5,9 @@ sidebar:
 description: 读取运行 JSON 检查覆盖率和均分，与基线逐题比较，并在没有密钥的环境回放裁判回答。
 ---
 
-把评测放进持续集成时，命令的退出码只说明调度有没有走完。一份列名写错的数据会让每道题都记为 `validation_error`，覆盖率是 0，运行仍然是 `completed`，退出码仍然是 `0`。要让流水线在分数下降或拿不到分数时失败，需要自己读运行结果。
+本例使用两条已有回答、参考答案和一份 Suite 配置，在本地就能验证流水线会不会拦下退步，无需密钥。要在 CI 中复用在线裁判，先在有密钥的环境录制回答，以后可以离线回放。
+
+即使评测命令以退出码 `0` 结束，CI 仍要检查分数与覆盖率。比如数据列名写错，每条样本都会记为 `validation_error`，覆盖率降为 0，整次运行仍可能是 `completed`。
 
 ## 检查覆盖率和均分
 
@@ -23,7 +25,7 @@ import sys
 
 THRESHOLDS = {"exact": {"min_coverage": 1.0, "min_mean": 0.9}}
 
-with open(sys.argv[1], encoding="utf-8") as stream:
+with open(sys.argv[1], "rb") as stream:
     run = json.load(stream)
 
 problems = []
@@ -90,7 +92,7 @@ from tallyjudge import RunResult, compare_experiments
 
 
 def load(path):
-    with open(path, encoding="utf-8") as stream:
+    with open(path, "rb") as stream:
         return RunResult.from_dict(json.load(stream))
 
 
@@ -122,7 +124,9 @@ metric.text.exact_match: paired=2 wins=0 ties=1 losses=1
   loans metric.text.exact_match -1.0
 ```
 
-退出码为 `1`。汇总行写到标准输出，退步的题目写到标准错误，这里是 `loans`。`delta` 是新分数减去基线分数；精确匹配分数下降算退步，噪声敏感度上升才算退步。配对要求两次运行的题目、参考答案和评分配置一致，只允许应用的输出不同，规则见[选择比较方式](/evaluate/runs/results#选择比较方式)。改了题集或指标参数后要重新生成基线。
+退出码为 `1`。汇总行写到标准输出，退步的题目 `loans` 写到标准错误。`delta` 是新分数减去基线分数。精确匹配分数下降算退步，噪声敏感度上升才算退步。
+
+配对要求两次运行的题目、参考答案和评分配置一致，只允许应用输出不同。改了题集或指标参数后要重新生成基线。[选择比较方式](/evaluate/runs/results#选择比较方式)
 
 ## 没有密钥时回放裁判回答
 
@@ -143,10 +147,10 @@ judge = create_language_model("model.replay.jsonl", path="judge.jsonl", llm=live
 judge = create_language_model("model.replay.jsonl", path="judge.jsonl")
 ```
 
-回放不发任何请求，同一份录制每次给出相同的分数。使用时注意三点。
+回放模型从文件读取裁判当时给出的结构化回答，指标仍按当前规则计分。[评分缓存](/evaluate/runs/cache-and-retry)则直接复用已经算出的分数。回放覆盖语言模型的生成请求；如果指标还要调用嵌入服务，离线运行时也要为它准备本地实现，或选择只依赖语言模型的配置。
 
-- 每次运行重新创建回放模型，它从录制的第一条开始读。
-- 录制和回放使用相同的显式 `case_id`。同一道题多次发送相同提示词时，按调用顺序取各次回答。
-- 题目、提示词或指标参数变了，回放找不到对应的回答，该题记为 `model_error`。这时重新录制。
+- 录制和回放使用相同的显式 `case_id`。回放按请求中的消息和预期响应的 JSON Schema 匹配；同一道题重复发送相同请求时，按出现次序读取。每次复跑重新创建回放模型，让各请求从第一次回答开始匹配。
+- 当前请求在录制文件中没有对应回答时，该项评分会记为 `model_error`。例如换了提示词或响应结构，或对同一题多请求了一次。遇到这些情况，为缺少的请求重新录制。
+- 只改计分公式用到的参数可以继续使用同一份录制。例如，`metric.rag.answer_correctness` 在 `weights=[1.0, 0.0]` 时只算事实分。调整 `beta` 后，同一组裁决可以得到不同的分数。
 
-回放验证的是“评分流程和题集没有被改坏”。它不会发现裁判模型自身的变化，后者需要定期用真实裁判重录并[检查重跑波动](/evaluate/runs/results#检查重跑波动与比较两版提示词)。
+开发时可反复回放同一批请求，核对计分逻辑和题集。要发现线上裁判本身的变化，需定期用真实裁判重录并[检查重跑波动](/evaluate/runs/analysis)。

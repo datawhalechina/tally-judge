@@ -14,7 +14,7 @@ description: 查看各项指标把哪些信息交给模型、每道题需要几�
 | 1. 拆分陈述 | 用户问题和系统回答 | 两条可核实的陈述：“签收 7 天内可退”“商家承担运费”。 |
 | 2. 核对证据 | 按原顺序拼接的检索文本，以及上一步的陈述列表 | 给两条陈述分别返回判定与理由。第一条有条款支持，第二条与条款相反。 |
 
-在这组判定下，得分是 `1 / 2 = 0.5`。结果的 `details["statements"]` 保留每条陈述、是否获支持以及理由。这个指标全程无需参考答案。如果第一步没提取出陈述，该题记为 `undefined / no_statements`，也就省去第二次请求。完整模板与代码见[两步提示词与计分实现](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/faithfulness.py)。可以[运行这道题](/evaluate/rag/quickstart)。
+在这组判定下，得分是 `1 / 2 = 0.5`。结果的 `details["statements"]` 保留每条陈述、是否获支持以及理由。这个指标全程无需参考答案。如果第一步没提取出陈述，该题记为 `undefined / no_statements`，也就省去第二次请求。可以[运行这道题](/evaluate/rag/quickstart)，也可以查看[陈述拆分模板](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/_statement_prompt.py)和[证据核对模板与计分实现](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/faithfulness.py)。
 
 ## 每个指标会请求几次裁判
 
@@ -22,20 +22,20 @@ description: 查看各项指标把哪些信息交给模型、每道题需要几�
 
 | 指标（省略 `metric.` 前缀） | 生成请求 | 裁判依据 |
 | --- | ---: | --- |
-| [rag.faithfulness](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/faithfulness.py) | 2 | 从回答拆出陈述，再逐条核对召回证据。 |
-| [rag.context_precision_with_reference / without_reference](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/context_precision.py) | `k` | 每个块单独与问题及参考答案（或实际回答）一起判定，保留排名计算平均精确率。 |
-| [rag.context_recall](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/_recall_prompt.py) | 1 | 一次读取问题、参考答案和全部检索文本，判断参考陈述有多少被覆盖。 |
-| [rag.context_entity_recall](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/_entity_prompt.py) | 2 | 分别从参考答案和检索文本中提取实体，再比较集合。 |
-| [rag.answer_relevance](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/answer_relevance.py) | 默认 3 | 从回答反推问题，次数由 `strictness` 决定；另用嵌入比较反推问题和原问题。 |
-| [rag.answer_correctness](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/answer_correctness.py) | 2–3 | 分别拆分回答和参考答案，只要一侧有陈述就再做一次分类。默认另用嵌入衡量语义相似度。 |
-| [rag.factual_correctness](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/_factual_prompts.py) | 2 或 4 | 每个方向分别拆陈述、核对证据。精确率和召回各查一个方向，默认 F1 查两个方向。 |
-| [rag.noise_sensitivity](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/_noise_prompts.py) | `2k + 3` | 先拆参考答案和回答，再让每个块分别核对两组陈述，最后用参考答案核对回答。 |
-| [rag.answer_accuracy](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/answer_accuracy.py)、[rag.context_relevance](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/context_relevance.py)、[rag.response_groundedness](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/rag/response_groundedness.py) | 通常各 2 | 准确度交换回答与参考答案的呈现顺序；另两项各用两份指令判断上下文的相关性或对回答的支持。等级越界时可重试。 |
-| [sql.semantic_equivalence](https://github.com/datawhalechina/tally-judge/blob/4ea97cdc38478715ee590609ec17093ddd91c011/tallyjudge/plugins/metrics/sql/semantic_equivalence.py) | 1 | 使用迁移自 Ragas 的模板。裁判分别解释候选 SQL 和参考 SQL，结合可选表结构判断等价性。 |
-| [workflow.goal_completion](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/workflow/goal_completion.py) | 有可用的成功工具结果时 1 | 将用户目标、成功工具的结果和可见的最终答复交给裁判；若没有可用工具结果，直接返回无定义。 |
-| [conversation.criteria](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/conversation/criteria.py) | 1 | 给出按顺序排列的会话和业务标准，返回二元判定与理由。 |
-| [custom.numeric / categorical](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/custom/judge.py) | 默认 1 | 根据 `criteria` 给出分值或标签。投票次数由 `strictness` 决定；偶数向上取到下一个奇数。 |
-| [custom.rubric_with_reference / without_reference / instance_rubric](https://github.com/datawhalechina/tally-judge/blob/bb25cab45137a08f510a6642ae55899139426b02/tallyjudge/plugins/metrics/custom/rubric.py) | 各 1 | 按五档量表评分。三项分别使用有参考、无参考或逐题提供的量表。 |
+| [rag.faithfulness](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/faithfulness.py) | 2 | 从回答拆出陈述，再逐条核对召回证据。 |
+| [rag.context_precision_with_reference / without_reference](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/context_precision.py) | `k` | 每个块单独与问题及参考答案（或实际回答）一起判定，保留排名计算平均精确率。 |
+| [rag.context_recall](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/_recall_prompt.py) | 1 | 一次读取问题、参考答案和全部检索文本，判断参考陈述有多少被覆盖。 |
+| [rag.context_entity_recall](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/_entity_prompt.py) | 2 | 分别从参考答案和检索文本中提取实体，再比较集合。 |
+| [rag.answer_relevance](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/answer_relevance.py) | 默认 3 | 从回答反推问题，次数由 `strictness` 决定；另用嵌入比较反推问题和原问题。 |
+| [rag.answer_correctness](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/answer_correctness.py) | 2–3 | 分别拆分回答和参考答案，只要一侧有陈述就再做一次分类。默认另用嵌入衡量语义相似度。 |
+| [rag.factual_correctness](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/_factual_prompts.py) | 2 或 4 | 每个方向分别拆陈述、核对证据。精确率和召回各查一个方向，默认 F1 查两个方向。 |
+| [rag.noise_sensitivity](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/_noise_prompts.py) | `2k + 3` | 先拆参考答案和回答，再让每个块分别核对两组陈述，最后用参考答案核对回答。 |
+| [rag.answer_accuracy](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/answer_accuracy.py)、[rag.context_relevance](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/context_relevance.py)、[rag.response_groundedness](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/rag/response_groundedness.py) | 通常各 2 | 准确度交换回答与参考答案的呈现顺序；另两项各用两份指令判断上下文的相关性或对回答的支持。等级越界时可重试。 |
+| [sql.semantic_equivalence](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/sql/semantic_equivalence.py) | 1 | 使用迁移自 Ragas 的模板。裁判分别解释候选 SQL 和参考 SQL，结合可选表结构判断等价性。 |
+| [workflow.goal_completion](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/workflow/goal_completion.py) | 有可用的成功工具结果时 1 | 将用户目标、成功工具的结果和可见的最终答复交给裁判；若没有可用工具结果，直接返回无定义。 |
+| [conversation.criteria](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/conversation/criteria.py) | 1 | 给出按顺序排列的会话和业务标准，返回二元判定与理由。 |
+| [custom.numeric / categorical](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/custom/judge.py) | 默认 1 | 根据 `criteria` 给出分值或标签。投票次数由 `strictness` 决定；偶数向上取到下一个奇数。 |
+| [custom.rubric_with_reference / without_reference / instance_rubric](https://github.com/datawhalechina/tally-judge/blob/dc4f95fb011f8f553741160376d7a4e24cd8dfff/tallyjudge/plugins/metrics/custom/rubric.py) | 各 1 | 按五档量表评分。三项分别使用有参考、无参考或逐题提供的量表。 |
 
 例如，一行数据有 3 个检索文本，同时选忠实度、有参考上下文精确率和上下文召回，在上表条件下共请求 `2 + 3 + 1 = 6` 次。文本精确匹配、检索 ID 精确率、工具参数核对和 CSV 表格比较都在本地计算。`text.semantic_similarity` 使用嵌入模型，生成请求为零。
 
@@ -45,4 +45,4 @@ description: 查看各项指标把哪些信息交给模型、每道题需要几�
 
 内置指标目前使用各自固定的提示词。用中文填写 `criteria` 会替换业务判据，外围的结构化输出指引仍使用原模板；当前没有统一切换内置模板语言的参数。要连指令和示例一起换成目标语言，可在自定义指标插件中提供自己的提示词，通过 `LanguageModel` 调用裁判。做法见[开发指标插件](/plugins/metrics)。
 
-比较不同系统的同一语言表现时，固定裁判模型、模板版本和评分标准。对于多语言题集，可以在样本里保留 `language` 列，分语言查看分数和覆盖率，并用有人工标注的目标语言样本核对裁判。分别核对各语言上裁判与人工判定的一致程度。分组方法见[保存结果与分组统计](/evaluate/runs/results)。
+比较不同系统在同一语言上的表现时，固定裁判模型、模板和评分标准。在样本里保留 `language` 列，可按语言分别检查分数、覆盖率和裁判与人工标注的一致率。[运行分析与分组统计](/evaluate/runs/analysis#按专题分组)

@@ -3,7 +3,7 @@ title: 安装 TallyJudge
 description: 使用 pip 或 uv 安装 TallyJudge，按任务选择扩展并运行示例。
 ---
 
-TallyJudge 需要 **Python 3.12 或更高版本**。在自己的项目中可以用 pip 或 uv 安装。要使用仓库自带的示例脚本，见[从源码运行](#从源码运行)。
+安装 TallyJudge 需要 **Python 3.12 或更高版本**。安装和验证导入都无需评测数据或模型密钥。在自己的项目中可以用 pip 或 uv 安装；使用仓库自带的示例脚本请见[从源码运行](#从源码运行)。
 
 ## 用 pip 从空目录开始
 
@@ -70,13 +70,29 @@ python examples/rag_retrieval_ids.py
 
 ## 按任务安装可选依赖
 
-| 要运行的任务 | 扩展及主要依赖 | pip | uv |
-| --- | --- | --- | --- |
-| 调用 OpenAI 兼容裁判或嵌入服务 | `openai`，OpenAI Python SDK | `python -m pip install "tallyjudge[openai]"` | `uv add "tallyjudge[openai]"` |
-| 按字符串距离匹配回答或检索文本 | `text-distance`，RapidFuzz | `python -m pip install "tallyjudge[text-distance]"` | `uv add "tallyjudge[text-distance]"` |
-| 按行或列比较 CSV 结果表 | `table-comparison`，DataComPy 和 pandas | `python -m pip install "tallyjudge[table-comparison]"` | `uv add "tallyjudge[table-comparison]"` |
-| 调用已发布的 Dify Agent | `dify`，HTTPX | `python -m pip install "tallyjudge[dify]"` | `uv add "tallyjudge[dify]"` |
+| 要运行的任务 | 扩展名 | 主要依赖 |
+| --- | --- | --- |
+| 调用 OpenAI 兼容裁判或嵌入服务 | `openai` | OpenAI Python SDK |
+| 按字符串距离匹配回答或检索文本 | `text-distance` | RapidFuzz |
+| 按行或列比较 CSV 结果表 | `table-comparison` | DataComPy 和 pandas |
+| 调用已发布的 Dify Agent | `dify` | HTTPX |
+
+在包名后用方括号写入所需的扩展名。例如，给已有项目安装表格比较功能：
+
+<CodeGroup>
+
+```bash pip
+python -m pip install "tallyjudge[table-comparison]"
+```
+
+```bash uv
+uv add "tallyjudge[table-comparison]"
+```
+
+</CodeGroup>
 
 用 uv 从仓库运行带扩展的脚本时，把扩展写入同一条命令，例如 `uv run --extra openai examples/rag_openai_judge.py`。服务密钥与模型名通过终端设置，见 [RAG 评分示例](/evaluate/rag/quickstart)。
 
-还可按需安装 `synthesis-graph`（证据图与多跳出题）、`tiktoken` 和 `hf-tokenizers`（分词）、`langchain` 与 `llama-index`（框架接入）、`mlflow`（跟踪）及 `dspy`（优化）。多个扩展可合并安装，例如在源码根目录运行 `python -m pip install ".[openai,synthesis-graph]"` 或 `uv sync --extra openai --extra synthesis-graph`。
+其他可选扩展有 `synthesis-graph`（证据图与多跳出题）、`tiktoken` 和 `hf-tokenizers`（分词）、`langchain` 与 `llama-index`（框架接入）、`mlflow`（追踪）及 `dspy`（提示词优化）。
+
+多个扩展可以合并安装。例如，在源码根目录运行 `python -m pip install ".[openai,synthesis-graph]"` 或 `uv sync --extra openai --extra synthesis-graph`。

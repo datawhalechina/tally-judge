@@ -3,7 +3,7 @@ title: 用配置文件复跑评测
 description: 在 JSONL 中保存已有回答，用 TOML 固定指标、列映射和版本，再从命令行或 Python 运行。
 ---
 
-要让同事对同一批回答复算分数，可交给他两份文件：`samples.jsonl` 放样本，`suite.toml` 记录评测配置。前半程只使用本地字符串指标，无需密钥。
+要让同事对同一批回答复算分数，可给他一份含问题、回答和参考答案的 `samples.jsonl`，再用 `suite.toml` 记录评测配置。本地打分与预览配置都无需密钥，最后一节实际调用在线裁判时才需要模型密钥。
 
 ## 准备两份文件
 
@@ -106,6 +106,8 @@ tallyjudge suite show judge.toml --overlay other-model.toml
 | `metrics.accuracy.llm` | `"judge"` | `"judge"` |
 | `metrics.accuracy.input_map.response` | `"answer"` | `"answer"` |
 
-实际评分还需安装 `openai` 扩展，设置 `OPENAI_API_KEY`，并填写账号可访问的模型名。运行 `tallyjudge suite run judge.toml --overlay other-model.toml --store runs` 会向所选模型发起请求。`answer_accuracy` 成功走完时每条样本裁定两次，模型输出与重试会影响结果和用量。可从运行 JSON 的 `summary.accuracy` 查看均值与覆盖率，从 `usage` 查看实际记录的用量。
+实际评分需安装 `openai` 扩展，设置 `OPENAI_API_KEY`，并填写账号可访问的模型名。运行 `tallyjudge suite run judge.toml --overlay other-model.toml --store runs` 会向所选模型发起请求。
+
+`answer_accuracy` 成功走完时每条样本裁定两次，模型输出与重试会影响结果和用量。从运行 JSON 的 `summary.accuracy` 查看均值与覆盖率，从 `usage` 查看记录的用量。
 
 其余可覆盖字段见 [Suite TOML 字段](/evaluate/reference/suite-config)，存储和退出码见 [CLI 命令](/evaluate/reference/cli)。

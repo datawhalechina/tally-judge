@@ -1,26 +1,24 @@
 ---
-title: 评测入门
-description: 从空目录运行第一个示例，按已有数据选择评测方法，再用固定配置比较两次运行。
+title: 评测指南
+description: 为 RAG、Agent、多轮对话和 Text2SQL 选择验收证据，用覆盖率、均分和逐题结果判断应用是否改善。
 ---
 
-第一次使用 TallyJudge，可以先[选择安装方式](/evaluate/installation)，然后[用三条记录跑一次离线评分](/evaluate/quickstart)。示例给出逐行输出，并解释为什么缺少回答会降低覆盖率。
+设计评测时，先写下用户要完成的任务，以及什么证据能表明任务成功。已经拿到报告时，先核对有多少样本评出了分数，再比较同一批样本的表现。[用四道题读懂覆盖率、均分和逐题胜负](/evaluate/evaluation-flow#四题报告怎么读)。
 
 ## 按数据选入口
 
-| 已经有什么 | 可以检查什么 |
-| --- | --- |
-| 问题、回答、检索文本 | [回答的陈述是否有依据](/evaluate/rag/quickstart)。若还有参考答案，可以同时评测检索排序和召回。 |
-| 实际和标注的片段 ID，或两组可对照的文本 | [在本地计算检索精确率与召回率](/evaluate/rag/metrics)。 |
-| 知识库，还没有问题与参考答案 | [从文档生成题集](/evaluate/rag/workflow)，再用自己的检索器和应用逐题作答。 |
-| 工具调用日志、运行结束后的业务状态 | [检查 Agent 是否调对工具、是否完成任务](/evaluate/agent)。已有平台日志可先[导入轨迹](/evaluate/agent/traces)。 |
-| 候选 SQL、参考 SQL 或查询结果 CSV | [评测 SQL 语义和结果表](/evaluate/text2sql)。 |
+| 场景 | 准备什么 | 能验收什么 |
+| --- | --- | --- |
+| [RAG 问答](/evaluate/rag/metrics) | 问题、实际回答和检索文本。核对漏召回时，另备标注证据。 | 裁判核对回答是否有依据。有标注的片段 ID 时，可在本地算召回率。 |
+| [Agent 执行任务](/evaluate/agent) | 工具调用轨迹、预期操作，以及从业务系统读回的最终状态。 | 在本地分别核对工具调用和业务结果，例如已提交退款的订单是否真的变成已退款。 |
+| [多轮对话](/evaluate/conversation) | 按先后顺序保存的消息，以及适用于整段对话的业务标准。 | 让裁判通读对话，例如检查用户更正订单号后，客服是否沿用了更正值。 |
+| [Text2SQL](/evaluate/text2sql) | 候选 SQL 与参考 SQL，或两者在同一批数据上得到的结果表。 | 用模型判断查询语义，在本地比较结果表。两种检查可以发现不同的错误。 |
+
+同一个场景可以有几项独立的验收要求。例如 RAG 既要找对条款，也要根据条款答对问题。可以[按验收问题选择指标](/evaluate/metric-selection)。只有知识库、还没有题集时，先[从切片生成并审核样本](/evaluate/rag/workflow)。
 
 ## 配置和复跑
 
-已有输出时，用 `Evaluator` 直接评分。要对比两版应用，用 `@experiment` 逐题调用各自的版本，保留相同的 `case_id`。两个入口的关系见[一次评测如何运行](/evaluate/evaluation-flow)。
-
-- [接入自己的应用](/evaluate/runs/applications)或[编写业务评分规则](/evaluate/runs/scoring-rules)。
-- [用配置文件复跑评测](/evaluate/runs/suites)，查[CLI 参数](/evaluate/reference/cli)和[TOML 字段](/evaluate/reference/suite-config)。
-- [解释分数、失败与覆盖率](/evaluate/reference/status)，再[按样本比较两次运行](/evaluate/runs/results)。
-- 题量大或裁判限流时，[用缓存只补跑失败的题](/evaluate/runs/cache-and-retry)。要在流水线里拦住退步，[设置回归门槛](/evaluate/runs/ci)。
-- 遇到报错或拿不到分数，查[常见问题排查](/evaluate/troubleshooting)。全部内置插件和参数列在[内置插件清单](/evaluate/reference/plugins)。
+- **第一次运行**。从空目录[安装 TallyJudge](/evaluate/installation)，用三条已有记录[跑一次离线评测](/evaluate/quickstart)，无需密钥。
+- **评测自己的应用**。已有回答或日志可以直接评分。只有问题和参考答案时，先[逐题运行应用](/evaluate/runs/applications)，记录它实际返回的回答、检索文本或工具轨迹。
+- **比较两版应用**。固定题目、参考数据和指标，给每条样本保留同一个 ID。[保存结果并找出退步的样本](/evaluate/runs/results)，或[把配置交给同事复跑](/evaluate/runs/suites)。
+- **改进业务提示词**。把有参考答案的样本分成训练集和留出集，在训练集上选择候选指令，再用留出集验收。[运行提示词优化](/evaluate/runs/optimization)

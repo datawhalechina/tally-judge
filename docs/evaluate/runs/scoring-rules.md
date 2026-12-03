@@ -3,7 +3,7 @@ title: 用业务规则给回答评分
 description: 用 Python 核对回复中的工单号，再用有参考量表评估同一条回复给出的处理建议。
 ---
 
-客服回复有两项验收要求：写对工单号，让用户知道接下来该做什么。第一项可以逐字核对。第二项允许多种措辞，适合把处理政策和评分量表交给裁判模型。两项分开打分后，可以看出是哪条要求没有满足。
+客服需要写对工单号，还要说清退款超时怎么办。准备回复和应出现的工单号，就能在本地核对第一项，无需密钥。评第二项还要准备退款政策和量表；使用在线裁判时需要模型服务密钥。下面用两项独立的分数定位各自的问题。
 
 ## 用函数核对工单号
 
@@ -68,4 +68,20 @@ async def grade_refund_advice(judge: LanguageModel):
 
 在异步调用处使用 `value, reason = await grade_refund_advice(judge)`。按这份量表，示例回答符合第 3 级：时限正确，遗漏了超时查询办法。实际分数和反馈由裁判返回，分数保留 1–5 的原始等级。
 
-同一批使用一套量表时，用构造参数 `rubrics`。如果每道题的验收条件不同，使用 `metric.custom.instance_rubric`，把五档规则放进各行的 `rubrics` 字段。更多可选输出形式见[指标速查](/evaluate/reference/metrics)。需要让其他项目也能按 ID 加载你的函数时，见[实现指标插件](/plugins/metrics)。
+## 按验收标准选择输出
+
+规则能写成 Python 函数时，按交付给读者的结果选择装饰器。这三种输出都可以在本地计算。[函数指标参数](/evaluate/reference/api)
+
+| 想得到的结果 | 选用的装饰器 |
+| --- | --- |
+| 工单号是否正确、必填字段齐全的比例 | `@numeric_metric`，声明分数范围，可看均值 |
+| 工单属于“退款”“换货”还是“其他” | `@categorical_metric`，声明 `labels`，按标签统计 |
+| 按处理优先级排列的工单列表 | `@ranking_metric`，声明返回列表的长度 `length`，逐题查看顺序 |
+
+需要模型理解自由文本时，先决定用什么材料作裁定。
+
+- 只给一条标准时，可以让裁判按指定范围打[数值分](/evaluate/reference/metrics#metriccustomnumeric)，或从[指定类别](/evaluate/reference/metrics#metriccustomcategorical)中选一个标签。
+- 整批样本共用五档量表时，在创建指标时传入 `rubrics`。需要对照政策或参考答案时用[带参考答案的量表](/evaluate/reference/metrics#metriccustomrubric_with_reference)，只凭问题和回答即可判定时用[无参考答案的量表](/evaluate/reference/metrics#metriccustomrubric_without_reference)。
+- 每道题的等级标准不同时，使用[逐题量表](/evaluate/reference/metrics#metriccustominstance_rubric)，把五档描述放入各行的 `rubrics` 字段。
+
+要让其他项目按 ID 加载同一套规则，见[实现指标插件](/plugins/metrics)。

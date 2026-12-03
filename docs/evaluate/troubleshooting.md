@@ -18,7 +18,7 @@ python -c "import sys, tallyjudge; print(sys.executable); print(tallyjudge.__fil
 | `PluginError: Unknown plugin: metric.workflow.tool_recall` | 插件 ID 写错，或者当前环境没有发现该插件。 | 运行 `tallyjudge metrics list` 列出已注册的指标，与[指标一览](/evaluate/reference/metrics#指标一览)中的名称核对。 |
 | `PluginError: Missing optional distribution rapidfuzz for plugin ...; install tallyjudge[text-distance]` | 指标需要的可选依赖没有安装。 | 按提示安装方括号里的[扩展](/evaluate/installation#按任务安装可选依赖)。 |
 | `PluginError: Missing dependency 'llm' for metric.rag.faithfulness` | 裁判指标没有拿到模型对象。 | 创建时传入 `llm=judge`，嵌入指标传入 `embeddings=...`。 |
-| `PluginError: Unknown plugin configuration fields: ...` | 构造参数名不在该插件的参数表里。 | 对照[指标速查](/evaluate/reference/metrics)或[插件清单](/evaluate/reference/plugins)的参数名。 |
+| `PluginError: Unknown plugin configuration fields: ...` | 构造参数名不在该插件的参数表里。 | 对照[指标速查](/evaluate/reference/metrics)或[插件清单](/plugins/catalog)的参数名。 |
 | pip 报 `No matching distribution found for tallyjudge` | 解释器低于 Python 3.12。 | 用 `python --version` 确认，换用 3.12 以上的解释器重建虚拟环境。 |
 
 ## 运行完成但没有分数
@@ -45,7 +45,7 @@ python -c "import sys, tallyjudge; print(sys.executable); print(tallyjudge.__fil
 | `model_output_error`，`code` 为 `refusal` 或 `empty_content` | 模型拒答、被内容过滤拦截，或返回了空内容。 | 查看该题的输入是否触发了服务的内容策略。 |
 | `model_output_error`，`code` 为 `verdict_statement_mismatch` | 忠实度或噪声敏感度的裁判没有为每条陈述逐一返回判定。 | 换用更强的裁判模型。要沿用旧的按位置计分，创建指标时传入 `revision="1"`。 |
 
-模型适配器的参数见[内置插件清单](/evaluate/reference/plugins#openai-兼容适配器的参数)。
+模型适配器的参数见[内置插件清单](/plugins/catalog#openai-兼容适配器的参数)。
 
 ## 运行中止或卡住
 
