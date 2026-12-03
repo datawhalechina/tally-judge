@@ -58,10 +58,29 @@ for name, score in result.row_for("refund-42").metrics.items():
 
 ## 用题集运行 Dify Agent
 
-安装 `tallyjudge[dify]`（uv 项目运行 `uv add "tallyjudge[dify]"`），并在环境变量 `DIFY_API_KEY` 中设置已发布的 Dify Agent 应用的 API 密钥。下面的例子调用该应用，检查回答是否包含题目要求的工单号。
+先安装 `dify` 扩展：
+
+<CodeGroup>
+
+```bash pip
+python -m pip install "tallyjudge[dify]"
+```
+
+```bash uv
+uv add "tallyjudge[dify]"
+```
+
+</CodeGroup>
+
+下面的例子在脚本里写入 `DIFY_API_KEY`（运行器默认读取这个环境变量），再调用已发布的 Dify Agent 应用，检查回答是否包含工单号：
 
 ```python
+import os
+
 from tallyjudge import Dataset, create_metric, create_runner, experiment
+
+# 示例直接写在脚本里；若已在终端设置 DIFY_API_KEY，会自动沿用外部值
+os.environ.setdefault("DIFY_API_KEY", "你的 Dify 应用密钥")
 
 cases = Dataset.from_records([
     {"case_id": "ticket-42", "user_input": "请确认收到工单 TJ-42，并复述工单号。", "reference": "TJ-42"},

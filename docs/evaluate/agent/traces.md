@@ -40,7 +40,10 @@ print(scores[arguments.spec.id].value)      # 0.5
 print(scores[arguments.spec.id].details)    # {'unmatched': ['submit_refund']}
 ```
 
-两个期望工具都成功调用过，所以工具召回率是 1。两次调用里只有查询的工具名和参数同时匹配，所以参数得分是 ½。重复的期望调用需要分别匹配。如果已记录的成功工具调用缺少参数，参数指标返回 `undefined`，原因码为 `arguments_not_recorded`。把未采集的参数补成空字典会改变这条日志的含义。
+- `metric.workflow.tool_recall` 为 `1.0`：两个期望工具都至少成功调用过一次。
+- `metric.workflow.tool_arguments` 为 `0.5`：两次调用里只有查询工具的名称和参数同时匹配，退款调用因 `order_id` 不符落入 `unmatched`。重复的期望调用需分别匹配。
+
+如果已记录的成功工具调用缺少参数，参数指标返回 `undefined`（原因码 `arguments_not_recorded`）。**不要把未采集到的参数补成 `{}`**，否则未知参数会被当作已确认的空参数，可能误判为匹配。
 
 ## 手头是其他格式时
 
@@ -82,4 +85,6 @@ with open("dify-turn.jsonl", encoding="utf-8") as stream:
     trace = create_importer("importer.dify.trace").convert(map(json.loads, stream))
 ```
 
-Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，工具状态会保留为 `incomplete`；要求完整轨迹的指标在该题返回 `undefined`。若要判定退款是否真的入账，可以单独对照业务系统记录的[最终状态](/evaluate/agent)。字段结构见[样本字段约定](/evaluate/reference/fields)。
+Dify Agent 的 `agent_thought` 事件如果附带 `tool_activity.status`，导入器按这个状态记录成功或失败。仅有工具名和 `observation` 的事件仍能表明尝试过调用，但工具状态会保留为 `incomplete`；此时要求完整轨迹的指标会返回 `undefined`。
+
+若要判定退款是否真的入账，请单独对照业务系统记录的[最终状态](/evaluate/agent)。完整结构定义见[样本字段约定](/evaluate/reference/fields)。

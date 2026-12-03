@@ -10,11 +10,12 @@ mode: custom
 
 # TallyJudge 文档
 
-TallyJudge 是 Datawhale 维护的 Python 评测库。你可以给已有回答和运行日志评分，也可以用同一批样本比较两版应用，再从命令行复跑实验。
+TallyJudge 是 Datawhale 维护的 Python 评测库，提供命令行入口，可在同一批样本上比较两版 AI 应用。它把**本地确定性规则**与**大模型裁判**结合在同一套工作流里，覆盖 RAG、Agent、多轮对话与 Text2SQL，支持从造题、评分、提示词优化到 CI 回归门禁。
 
 <div class="tj-start">
 
 [运行第一个离线示例](/evaluate/quickstart)
+[设计评测与读懂报告](/evaluate/evaluation-flow)
 [安装指南](/evaluate/installation)
 
 </div>
@@ -24,16 +25,33 @@ TallyJudge 是 Datawhale 维护的 Python 评测库。你可以给已有回答�
 
 </div>
 
-## 文档导航
+## 文档产品区
 
 <CardGroup cols={3}>
-  <Card title="评测" href="/evaluate" icon="list-checks" arrow>为 RAG、Agent、多轮对话或 Text2SQL 选择验收标准，读懂覆盖率与逐题结果。</Card>
-  <Card title="插件" href="/plugins" icon="plug" arrow>查看已安装的插件，接入模型和 Agent 框架，或把自己的评分规则封装成指标。</Card>
-  <Card title="可视化" icon="chart-column">规划中。后续将在这里介绍如何用图表查看评测结果。</Card>
+  <Card title="评测" href="/evaluate" icon="list-checks" arrow>从业务验收目标设计评测，覆盖 RAG、Agent、多轮对话与 Text2SQL，读懂覆盖率与逐题胜负。</Card>
+  <Card title="插件" href="/plugins" icon="plug" arrow>浏览内置模型、运行器与框架导入器清单，或按 SDK 契约开发并打包团队自定义插件。</Card>
+  <Card title="可视化" icon="chart-column">规划中。后续将在这里介绍如何通过交互式图表与看板分析评测结果。</Card>
 </CardGroup>
+
+## 核心能力与场景直达
+
+<CardGroup cols={3}>
+  <Card title="指标选型矩阵" href="/evaluate/metric-selection" icon="compass" arrow>按验收目标和手头数据挑选全部 36 项内置指标，分清本地计算、嵌入与裁判成本。</Card>
+  <Card title="给 RAG 回答评分" href="/evaluate/rag/quickstart" icon="search" arrow>用退货示例跑通忠实度、排序精确率与上下文召回，区分有无参考答案两种用法。</Card>
+  <Card title="评测 Agent 工具与状态" href="/evaluate/agent" icon="bot" arrow>验收工具调用序列、实参与最终业务状态，并支持导入多框架运行轨迹。</Card>
+  <Card title="比较 SQL 语义与结果" href="/evaluate/text2sql" icon="database" arrow>在本地按行或按列比对查询结果表，或请裁判结合表结构判定 SQL 语义是否等价。</Card>
+  <Card title="用套件复跑评测" href="/evaluate/runs/suites" icon="git-compare" arrow>用 TOML 套件固定数据集、指标与模型配置，从命令行或 Python 一键复跑实验。</Card>
+  <Card title="在 CI 中设置回归门槛" href="/evaluate/runs/ci" icon="wrench" arrow>检查覆盖率下限、对照基线拦截逐题退步，并用离线回放实现无密钥流水线验证。</Card>
+</CardGroup>
+
+**更多场景与出题**：[从知识库生成题集](/evaluate/rag/workflow) · [从证据图生成多跳题](/evaluate/rag/synthesis) · [多轮对话评测](/evaluate/conversation) · [按业务规则评分](/evaluate/runs/scoring-rules)
+
+**应用、对比与优化**：[接入自己的应用](/evaluate/runs/applications) · [保存与比较两次运行](/evaluate/runs/results) · [运行分析与人工核对](/evaluate/runs/analysis) · [提示词优化](/evaluate/runs/optimization) · [缓存与补跑](/evaluate/runs/cache-and-retry)
 
 ## 常用参考
 
-[样本字段与示例](/evaluate/reference/fields) · [内置指标速查](/evaluate/reference/metrics) · [内置插件清单](/plugins/catalog) · [结果与状态码](/evaluate/reference/status) · [常见问题排查](/evaluate/troubleshooting) · [插件 SDK](/plugins/sdk)
+**方法与基线**：[设计评测与读懂报告](/evaluate/evaluation-flow) · [术语与字段名](/evaluate/reference/glossary) · [与 Ragas 的差异](/evaluate/reference/ragas)
+
+**查阅与排障**：[样本字段约定](/evaluate/reference/fields) · [内置指标速查](/evaluate/reference/metrics) · [内置插件清单](/plugins/catalog) · [Python API](/evaluate/reference/api) · [CLI 命令](/evaluate/reference/cli) · [结果与状态码](/evaluate/reference/status) · [插件 SDK](/plugins/sdk) · [常见问题排查](/evaluate/troubleshooting)
 
 </div>

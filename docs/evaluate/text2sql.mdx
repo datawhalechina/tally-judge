@@ -55,11 +55,19 @@ for row in run.rows:
     print(row.case_id, score.status, score.value)
 ```
 
-在脚本所在目录运行（uv 项目使用 `uv run python check_sql.py`）：
+在脚本所在目录运行：
 
-```bash
+<CodeGroup>
+
+```bash pip
 python check_sql.py
 ```
+
+```bash uv
+uv run python check_sql.py
+```
+
+</CodeGroup>
 
 ```text
 one-each success 1.0
@@ -76,12 +84,21 @@ three-cups success 0.5
 
 ## 请裁判判断 SQL 语义
 
-将下面的部分追加在同一脚本末尾。它复用上面的两条查询和表结构。需要兼容 OpenAI Chat Completions 的服务，以及 `openai` 扩展。先按 [RAG 教程](/evaluate/rag/quickstart)设置环境变量 `OPENAI_API_KEY` 和 `JUDGE_MODEL`，追加代码后运行：
+将下面的部分追加在同一脚本末尾。它复用上面的两条查询和表结构。需要兼容 OpenAI Chat Completions 的服务，以及 `openai` 扩展。先按 [RAG 教程](/evaluate/rag/quickstart)设置环境变量 `OPENAI_API_KEY` 和 `JUDGE_MODEL`，安装扩展后运行：
 
-```bash
+<CodeGroup>
+
+```bash pip
 python -m pip install "tallyjudge[table-comparison,openai]"
 python check_sql.py
 ```
+
+```bash uv
+uv add "tallyjudge[table-comparison,openai]"
+uv run python check_sql.py
+```
+
+</CodeGroup>
 
 ```python
 import asyncio

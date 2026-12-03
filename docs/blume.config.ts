@@ -87,15 +87,33 @@ export default defineConfig({
             {
               label: "运行与比较",
               items: [
-                "/evaluate/runs/applications",
-                "/evaluate/runs/scoring-rules",
-                "/evaluate/runs/suites",
-                "/evaluate/runs/results",
-                "/evaluate/runs/analysis",
-                "/evaluate/runs/events",
-                "/evaluate/runs/cache-and-retry",
-                "/evaluate/runs/optimization",
-                "/evaluate/runs/ci",
+                {
+                  label: "应用与套件",
+                  display: "group",
+                  items: [
+                    "/evaluate/runs/applications",
+                    "/evaluate/runs/scoring-rules",
+                    "/evaluate/runs/suites",
+                  ],
+                },
+                {
+                  label: "对比与追踪",
+                  display: "group",
+                  items: [
+                    "/evaluate/runs/results",
+                    "/evaluate/runs/analysis",
+                    "/evaluate/runs/events",
+                  ],
+                },
+                {
+                  label: "缓存、优化与门禁",
+                  display: "group",
+                  items: [
+                    "/evaluate/runs/cache-and-retry",
+                    "/evaluate/runs/optimization",
+                    "/evaluate/runs/ci",
+                  ],
+                },
               ],
             },
             {

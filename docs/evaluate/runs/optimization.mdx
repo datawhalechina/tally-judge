@@ -7,7 +7,7 @@ description: 让优化器根据训练样本提出候选指令，再用独立的�
 
 ## 在训练集上选择指令
 
-这里用 `metric.text.exact_match` 评分，多写“工单号是”也会失分，两份数据都显式提供互不重叠的 `case_id`。把代码保存为 `optimize_ticket.py`，运行 `python optimize_ticket.py`。
+这里用 `metric.text.exact_match` 评分，多写“工单号是”也会失分，两份数据都显式提供互不重叠的 `case_id`。把代码保存为 `optimize_ticket.py`：
 
 ```python
 import json
@@ -49,6 +49,20 @@ comparison = report.holdout.metrics[metric_id]
 print("配对、胜、平、负", comparison.paired, comparison.wins, comparison.ties, comparison.losses)
 ```
 
+在脚本所在目录运行：
+
+<CodeGroup>
+
+```bash pip
+python optimize_ticket.py
+```
+
+```bash uv
+uv run python optimize_ticket.py
+```
+
+</CodeGroup>
+
 标准输出为
 
 ```text
@@ -69,4 +83,16 @@ print("配对、胜、平、负", comparison.paired, comparison.wins, comparison
 ## 换成真实模型或 DSPy 搜索
 
 - **沿用遗传优化器**。按 [RAG 快速开始](/evaluate/rag/quickstart)配置 `openai` 扩展、服务密钥和模型名。在 `async with AsyncOpenAI() as client` 中创建语言模型，用相同的训练集、留出集和数值指标调用 `await optimizer.arun(original, train=train, holdout=holdout, metric=metric)`。在线运行的候选指令由模型生成，可以直接从 `report.training_scores.items()` 读取实际候选和分数。
-- **使用 DSPy MIPROv2**。通过 `pip install "tallyjudge[dspy,openai]"` 或 `uv add "tallyjudge[dspy,openai]"` 安装扩展。将优化器 ID 换为 `optimization.prompt.dspy_mipro`，继续传入同一个支持逐请求记账的语言模型。MIPROv2 使用训练集提出和筛选指令，留出集仍只在最后评分。搜索的请求次序和数量与上面的遗传优化示例不同，应根据样本量另设 `max_requests`。
+- **使用 DSPy MIPROv2**。安装 `dspy` 与 `openai` 扩展后，将优化器 ID 换为 `optimization.prompt.dspy_mipro`，继续传入同一个支持逐请求记账的语言模型。MIPROv2 使用训练集提出和筛选指令，留出集仍只在最后评分。搜索的请求次序和数量与上面的遗传优化示例不同，应根据样本量另设 `max_requests`。
+
+<CodeGroup>
+
+```bash pip
+python -m pip install "tallyjudge[dspy,openai]"
+```
+
+```bash uv
+uv add "tallyjudge[dspy,openai]"
+```
+
+</CodeGroup>
