@@ -3,9 +3,9 @@ title: 注册与测试
 description: 声明插件入口，生成清单，检查安装后的插件发现，并用离线样本验证实际分数。
 ---
 
-在仓库根目录用 `uv sync` 准备开发环境。下面用仓库自带的插件和一条含实际回答、参考答案的样本验证安装，无需模型密钥。[长度比插件包](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)
+把自定义指标、模型适配器或运行器打包为带 `tallyjudge.plugins` 入口点的 Python 发行包后，只要安装到运行评测的同一环境中，工厂函数、Suite 配置和命令行都能直接按插件 ID 发现并加载它。
 
-把插件装进运行评测的同一个 Python 环境后，工厂函数和命令行都能通过 ID 找到它。
+本页在仓库根目录下基于 `uv sync` 开发环境和仓库自带的[长度比插件包](https://github.com/datawhalechina/tally-judge/tree/main/examples/length-ratio-plugin)演示打包、清单生成与契约测试，全程离线运行，无需模型密钥。
 
 ## 准备一个可安装的包
 

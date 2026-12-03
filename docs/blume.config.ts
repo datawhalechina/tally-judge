@@ -34,34 +34,24 @@ export default defineConfig({
       items: [
         "/",
         {
-          label: "插件",
-          root: "/plugins",
-          items: [
-            "/plugins",
-            {
-              label: "插件使用",
-              items: ["/plugins/catalog", "/plugins/usage", "/plugins/runners"],
-            },
-            {
-              label: "插件开发",
-              items: [
-                "/plugins/sdk",
-                "/plugins/metrics",
-                "/plugins/model-adapters",
-                "/plugins/registration-and-tests",
-              ],
-            },
-          ],
-        },
-        {
           label: "评测",
           root: "/evaluate",
           items: [
             "/evaluate",
-            "/evaluate/evaluation-flow",
-            "/evaluate/metric-selection",
-            "/evaluate/installation",
-            "/evaluate/quickstart",
+            {
+              label: "快速开始",
+              items: [
+                "/evaluate/installation",
+                "/evaluate/quickstart",
+              ],
+            },
+            {
+              label: "评测设计与选型",
+              items: [
+                "/evaluate/evaluation-flow",
+                "/evaluate/metric-selection",
+              ],
+            },
             {
               label: "评测场景",
               items: [
@@ -82,6 +72,7 @@ export default defineConfig({
                 },
                 "/evaluate/conversation",
                 "/evaluate/text2sql",
+                "/evaluate/runs/scoring-rules",
               ],
             },
             {
@@ -92,7 +83,6 @@ export default defineConfig({
                   display: "group",
                   items: [
                     "/evaluate/runs/applications",
-                    "/evaluate/runs/scoring-rules",
                     "/evaluate/runs/suites",
                   ],
                 },
@@ -117,7 +107,7 @@ export default defineConfig({
               ],
             },
             {
-              label: "使用参考",
+              label: "参考与排障",
               items: [
                 "/evaluate/reference/fields",
                 "/evaluate/reference/metrics",
@@ -128,9 +118,29 @@ export default defineConfig({
                 "/evaluate/reference/judge-prompts",
                 "/evaluate/reference/glossary",
                 "/evaluate/reference/ragas",
+                "/evaluate/troubleshooting",
               ],
             },
-            { label: "使用帮助", items: ["/evaluate/troubleshooting"] },
+          ],
+        },
+        {
+          label: "插件",
+          root: "/plugins",
+          items: [
+            "/plugins",
+            {
+              label: "插件使用",
+              items: ["/plugins/catalog", "/plugins/usage", "/plugins/runners"],
+            },
+            {
+              label: "插件开发",
+              items: [
+                "/plugins/sdk",
+                "/plugins/metrics",
+                "/plugins/model-adapters",
+                "/plugins/registration-and-tests",
+              ],
+            },
           ],
         },
       ],

@@ -1,0 +1,60 @@
+---
+title: 查看与管理已安装的插件
+sidebar:
+  label: 查看与管理插件
+description: 列出当前环境已注册的内置与第三方插件，安装团队插件包，并用环境变量控制插件加载范围。
+---
+
+TallyJudge 通过统一注册表管理随包内置的能力和安装到同一 Python 环境的第三方插件包。本页介绍如何查询当前环境已发现的插件、安装团队插件包，以及按入口名控制允许加载的插件（均在本地运行，无需模型密钥）。
+
+## 列出当前环境的插件
+
+运行 `metrics list` 可查看当前环境已注册的所有评分指标、必需依赖及可选扩展：
+
+<CodeGroup>
+
+```bash pip
+tallyjudge metrics list
+```
+
+```bash uv
+uv run tallyjudge metrics list
+```
+
+</CodeGroup>
+
+需要查询模型、运行器、导入器等其他种类的插件时，在 Python 中读取注册表：
+
+```python
+from tallyjudge.registry import registry
+
+for plugin in registry.list(kind="importer"):
+    print(plugin.id)
+```
+
+不传 `kind` 时，`registry.list()` 返回当前环境可见的全部插件声明。随框架提供的全部内置插件及构造参数见[内置插件清单](/plugins/catalog)。
+
+## 安装并使用第三方插件
+
+把团队或社区发布的插件包安装到**运行评测的同一个 Python 环境**后，框架会自动扫描其声明的 `tallyjudge.plugins` 入口点，无需手工注册。
+
+安装完成后，第三方插件的调用方式与内置插件完全一致：
+
+- **Python 代码**：按插件公布的 ID 调用对应的工厂函数，例如 `create_metric(...)`、`create_runner(...)` 或 `create_importer(...)`。
+- **Suite 与命令行**：直接在 `suite.toml` 的 `plugin = "..."` 或 `tallyjudge run --metric ...` 中填写该插件 ID。
+
+如果手头是在线应用或现成框架日志，先按数据形态[选择运行器或导入器](/plugins#接入应用或日志)。第一次跑本地评测可从[第一次本地评测](/evaluate/quickstart)开始。
+
+## 控制加载哪些插件
+
+:::warning[只安装可信来源的插件]
+第三方插件在当前评测进程内直接运行，拥有与宿主相同的 Python 进程权限，能够读取环境变量中的服务密钥和传入的评测数据。
+:::
+
+可通过环境变量 `TALLYJUDGE_PLUGINS` 限制允许发现的第三方入口点名称：
+
+- **未设置（默认）**：加载全部内置插件，以及当前 Python 环境中已安装的所有 `tallyjudge.plugins` 入口。
+- **设为空字符串 `""`**：仅使用内置插件，忽略环境中安装的所有第三方插件包。
+- **设为逗号分隔的入口名**（如 `TALLYJUDGE_PLUGINS=length_ratio,team_metrics`）：仅加载内置插件和指定入口名对应的插件包。
+
+如果安装插件后仍未出现在列表里，请先核对安装命令与运行命令是否指向同一个 Python 解释器，再检查打包配置。完整打包规范见[注册与测试](/plugins/registration-and-tests)。
