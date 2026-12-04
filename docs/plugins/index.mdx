@@ -1,0 +1,40 @@
+---
+title: 插件概览
+description: 接入 Dify、LangChain、Deep Agents 与自有服务，查阅内置插件清单，或开发团队自定义插件。
+---
+
+TallyJudge 把模型适配、评分指标、应用运行器和框架日志导入器统一管理在插件注册表中。无论你要直连线上已发布的应用，还是直接复用本地已经采集好的框架事件与知识库文档，都可以按手头的数据形态选对应的插件接入。
+
+<Frame caption="按手头材料选择接入路径：在线运行器（Runner）逐题调用应用，离线导入器（Importer）直接转换轨迹或文档">
+  ![TallyJudge 插件接入方式总览](/images/plugins/plugins-overview.svg)
+</Frame>
+
+## 框架与平台接入指南
+
+<CardGroup cols={3}>
+  <Card title="接入 Dify" href="/plugins/dify" icon="bot" arrow>通过流式 API 在线运行已发布的 Dify Agent，或离线导入 SSE 事件流核对工具调用与参数。</Card>
+  <Card title="接入 LangChain 与 LangGraph" href="/plugins/langchain" icon="workflow" arrow>把 astream_events(v2) 事件折叠为分层评测轨迹，或导入 Document 对象构建 RAG 测试题集。</Card>
+  <Card title="接入 Deep Agents" href="/plugins/deepagents" icon="git-branch" arrow>保留主从智能体名称与 task 委派关联 ID，安全剥离私有图状态并核对子 Agent 工具参数。</Card>
+</CardGroup>
+
+## 按手头材料选择接入方式
+
+需要让被测应用逐题现场作答时使用 **Runner（运行器）**；已经有运行记录或文档对象时使用 **Importer（导入器）**，省去重复调用应用的开销。
+
+| 手头有什么 | 推荐插件与入口 |
+| --- | --- |
+| 已发布的 Dify Agent / 聊天助手应用，或保存的 SSE 流式帧 | 在线用 `runner.dify.agent`，离线用 `importer.dify.trace`，见[接入 Dify](/plugins/dify)。 |
+| LangChain / LangGraph 可运行对象（Runnable）或知识库 `Document` | 轨迹用 `importer.langchain.trace`，文档建图用 `importer.langchain.documents`，见[接入 LangChain 与 LangGraph](/plugins/langchain)。 |
+| 基于 Deep Agents 构建的主从多智能体应用 | 用 `importer.deepagents.trace` 采集 v2 事件流，见[接入 Deep Agents](/plugins/deepagents)。 |
+| 接受 JSON 的内部 HTTP 接口或命令行脚本 | 用 `runner.http.json` 或 `runner.command.json`，见[HTTP 与命令行运行器](/plugins/runners)。 |
+| JSONL、OpenInference (OTLP)、ATIF 轨迹或 Inspect AI 评测日志 | 从[内置插件清单 · 导入器](/plugins/catalog#导入器)选对应格式，评分示例见[从日志核对工具参数](/evaluate/agent/traces#手头是其他格式时)。 |
+
+不确定当前 Python 环境安装了哪些内置或第三方插件时，见[查看与管理插件](/plugins/usage)；查询全部 65 个内置插件的构造参数见[内置插件清单](/plugins/catalog)。
+
+## 开发团队自定义插件
+
+内置插件无法覆盖内部业务规则或私有模型网关时，可以按统一协议扩展并打包分发：
+
+- 先看 [SDK 契约与扩展种类](/plugins/sdk)，确认要实现指标、模型、运行器还是导入器。
+- 自定义确定性规则或裁判指标见[编写评分指标](/plugins/metrics)；接入内部大模型或向量服务见[接入模型与嵌入](/plugins/model-adapters)。
+- 完成后按[打包、注册与测试](/plugins/registration-and-tests)声明 `tallyjudge.plugins` 入口点，安装到环境即可与内置插件一样通过 ID 调用。

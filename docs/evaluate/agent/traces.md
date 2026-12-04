@@ -52,9 +52,9 @@ print(scores[arguments.spec.id].details)    # {'unmatched': ['submit_refund']}
 | 插件 ID | 传给 `convert` 的一次运行记录 |
 | --- | --- |
 | `importer.jsonl.trace` | 逐步记录的 JSONL 文件路径，如 `refund-42.jsonl` |
-| `importer.langchain.trace` | LangChain v2 事件字典序列 |
-| `importer.deepagents.trace` | Deep Agents 的 LangChain v2 事件序列，包含要核对的子调用 |
-| `importer.dify.trace` | Dify Agent 单轮流式事件，按接收顺序解码为字典 |
+| [`importer.langchain.trace`](/plugins/langchain) | LangChain / LangGraph v2 事件字典序列 |
+| [`importer.deepagents.trace`](/plugins/deepagents) | Deep Agents 的 LangChain v2 事件序列，包含主从委派与子调用 |
+| [`importer.dify.trace`](/plugins/dify) | Dify Agent 单轮流式事件，按接收顺序解码为字典 |
 | `importer.otlp.openinference` | 含单条轨迹、带 OpenInference 属性的 OTLP 导出字典 |
 | `importer.atif.trajectory` | ATIF 轨迹的 JSON 文件路径或字典 |
 

@@ -1,0 +1,197 @@
+---
+title: 接入 LangChain 与 LangGraph
+sidebar:
+  label: 接入 LangChain
+description: 把 LangChain 或 LangGraph 的 v2 事件流转换为分层评测轨迹，或导入 Document 对象生成 RAG 题集。
+---
+
+TallyJudge 内置了两个面向 LangChain / LangGraph 生态的导入插件（随核心包安装即可使用，无需额外依赖）：
+
+- **`importer.langchain.trace`**：把 Runnable 或 LangGraph 图通过 `astream_events(..., version="v2")` 产出的事件序列折叠成 `WorkflowTrace`，用于验收工具召回、调用顺序、工具实参与步骤效率。
+- **`importer.langchain.documents`**：把 LangChain 的 `Document` 列表转换为统一的 `SourceDocument`，直接衔接知识库切分与证据图出题（同页附 LlamaIndex 文档导入对照）。
+
+## 事件流如何折叠为评测轨迹
+
+LangChain 运行一次链或状态图时，`astream_events(..., version="v2")` 会按发生顺序发出 `on_*_start`、`on_*_end` 和 `on_*_error` 事件。`importer.langchain.trace` 按每个步骤的 `run_id` 与祖先列表 `parent_ids` 把成对事件合并为 `WorkflowStep`：
+
+<Frame caption="LangChain / LangGraph v2 事件对折叠为父子 WorkflowStep 的规则与默认脱敏策略">
+  ![LangChain v2 事件流转 WorkflowTrace](/images/plugins/langchain-v2-mapping.svg)
+</Frame>
+
+转换时有三条关键行为需要留意：
+
+1. **识别四类运行单元**：自动捕获 `chain`（映射为 `kind="workflow"`）、`chat_model` 与 `llm`（映射为 `kind="model"`）、`tool`（映射为 `kind="tool"`），忽略流式分词块 `on_chat_model_stream` 等中间噪音事件。若事件 `metadata` 带有 `langgraph_node`，会保存在 `step.attributes["langgraph.node"]`。
+2. **默认脱敏工具入参与返回值**：默认 `include_content=False` 只记录工具名称、`call_id` 与执行状态，`arguments` 和 `result` 均置为 `None`，方便在不落盘业务敏感文本的前提下统计调用链路。**需要核对工具实参或返回结果时，创建导入器需显式传入 `include_content=True`。**
+3. **准确区分工具报错与重试**：不仅 `on_tool_error` 会记为 `status="error"`，当工具捕获异常并返回 `status="error"` 的 `ToolMessage` 时，该步骤同样会标记为 `error`；随后产生的新重试拥有独立 `run_id`，会作为新步骤顺序记录，方便 `metric.workflow.step_efficiency` 发现多余重试。
+
+## 采集 v2 事件流并给工具调用评分
+
+### 在真实 LangChain / LangGraph 应用中接入
+
+测试自己的 Agent 或 LangGraph 编译图时，用 `@experiment` 包装一个异步函数，在一轮调用中收集 `astream_events(..., version="v2")` 事件并转换出 `trace`：
+
+```python
+from tallyjudge import create_importer, experiment
+
+importer = create_importer("importer.langchain.trace", include_content=True)
+
+@experiment
+async def run_langchain_agent(row: dict) -> dict:
+    events = [
+        event
+        async for event in graph.astream_events(
+            {"messages": [("user", row["user_input"])]},
+            version="v2",
+        )
+    ]
+    trace = importer.convert(events)
+    # 最终回答可从图输出消息提取，或从最后一步结果读取
+    last_end = next(
+        e for e in reversed(events)
+        if e["event"] == "on_chain_end" and not e.get("parent_ids")
+    )
+    final_msg = last_end["data"]["output"]["messages"][-1]
+    answer = final_msg.content if hasattr(final_msg, "content") else final_msg["content"]
+    return {
+        "response": answer,
+        "trace": trace.model_dump(mode="json"),
+    }
+```
+
+### 本地直接运行：验证事件折叠与实参评分
+
+下面的完整脚本不依赖外部大模型密钥，直接构造一段含一次失败重试与一次成功查询的 LangGraph v2 事件流，同时核对**工具参数匹配度**与**步骤效率**：
+
+```python
+from tallyjudge import Dataset, Evaluator, create_importer, create_metric
+
+v2_events = [
+    {
+        "event": "on_chain_start",
+        "run_id": "run-graph",
+        "parent_ids": [],
+        "name": "LangGraph",
+        "metadata": {"langgraph_node": "agent"},
+        "data": {},
+    },
+    # 第一次调用查单工具：连接超时报错
+    {
+        "event": "on_tool_start",
+        "run_id": "attempt-1",
+        "parent_ids": ["run-graph"],
+        "name": "lookup_order",
+        "metadata": {"langgraph_node": "tools"},
+        "data": {"input": {"type": "tool_call", "id": "call-1", "args": {"order_id": "42"}}},
+    },
+    {
+        "event": "on_tool_end",
+        "run_id": "attempt-1",
+        "parent_ids": ["run-graph"],
+        "name": "lookup_order",
+        "data": {
+            "output": {
+                "type": "tool",
+                "tool_call_id": "call-1",
+                "status": "error",
+                "content": "timeout",
+            }
+        },
+    },
+    # 第二次重试查单工具：成功返回
+    {
+        "event": "on_tool_start",
+        "run_id": "attempt-2",
+        "parent_ids": ["run-graph"],
+        "name": "lookup_order",
+        "metadata": {"langgraph_node": "tools"},
+        "data": {"input": {"type": "tool_call", "id": "call-2", "args": {"order_id": "42"}}},
+    },
+    {
+        "event": "on_tool_end",
+        "run_id": "attempt-2",
+        "parent_ids": ["run-graph"],
+        "name": "lookup_order",
+        "data": {
+            "output": {
+                "type": "tool",
+                "tool_call_id": "call-2",
+                "status": "success",
+                "content": '{"status": "paid"}',
+            }
+        },
+    },
+    {
+        "event": "on_chain_end",
+        "run_id": "run-graph",
+        "parent_ids": [],
+        "name": "LangGraph",
+        "data": {},
+    },
+]
+
+trace = create_importer("importer.langchain.trace", include_content=True).convert(v2_events)
+for step in trace.steps:
+    print(step.step_id, step.kind, step.status, step.arguments, step.attributes)
+
+sample = {
+    "case_id": trace.run_id,
+    "trace": trace.model_dump(mode="json"),
+    "expected_tools": ["lookup_order"],
+    "expected_calls": [{"name": "lookup_order", "arguments": {"order_id": "42"}}],
+}
+tool_args = create_metric("metric.workflow.tool_arguments")
+efficiency = create_metric("metric.workflow.step_efficiency")
+run = Evaluator([tool_args, efficiency]).run(Dataset.from_records([sample]))
+scores = run.row_for("run-graph").metrics
+print("参数匹配得分:", scores[tool_args.spec.id].value)
+print("步骤效率得分:", scores[efficiency.spec.id].value)
+```
+
+标准输出：
+
+```text
+run-graph workflow success None {'langgraph.node': 'agent'}
+attempt-1 tool error {'order_id': '42'} {'langgraph.node': 'tools'}
+attempt-2 tool success {'order_id': '42'} {'langgraph.node': 'tools'}
+参数匹配得分: 1.0
+步骤效率得分: 0.5
+```
+
+重试成功后，`tool_arguments` 确认为 `1.0`；而因为期望只需 1 次工具调用却实际尝试了 2 次，`step_efficiency` 得分为 `0.5`，把隐藏在成功回答背后的重试开销清楚暴露出来。
+
+## 导入 LangChain（与 LlamaIndex）文档构建题集
+
+如果你已经用 LangChain 加载器（如 `PyPDFLoader`、`DirectoryLoader`）读好了知识库文档，可以用 `importer.langchain.documents` 把它们直接转换成 TallyJudge 的 `SourceDocument`，用于切分片段或构建多跳证据图。
+
+- **文档 ID 来源**：优先读取 `doc.id`；若 `doc.id` 为空，则读取 `doc.metadata["source"]`（两者都缺失时会报错提醒补齐来源标识）。
+- **可选元数据**：自动保留 `doc.metadata.get("entities", ())` 实体标签；当使用 `metadata["source"]` 作为文档 ID 时，还会保留 `doc.metadata.get("page")` 页码信息。
+
+下面的示例无需安装 `langchain-core` 即可验证转换契约（传入真实的 `langchain_core.documents.Document` 对象行为完全一致）：
+
+```python
+from types import SimpleNamespace
+from tallyjudge import create_importer
+from tallyjudge.plugins.synthesis.documents import split_documents
+
+lc_docs = [
+    SimpleNamespace(
+        id=None,
+        page_content="定制耳机支持签收后 7 天内申请售后，适用 R2 退款条款。",
+        metadata={"source": "policy/earphone.md", "page": 1, "entities": ["定制耳机", "R2"]},
+    ),
+]
+
+source_docs = list(create_importer("importer.langchain.documents").convert(lc_docs))
+chunks = list(split_documents(source_docs, max_size=100))
+print("SourceDocument:", source_docs[0])
+print("切分后的切片:", chunks[0])
+```
+
+标准输出：
+
+```text
+SourceDocument: SourceDocument(document_id='policy/earphone.md', text='定制耳机支持签收后 7 天内申请售后，适用 R2 退款条款。', entities=('定制耳机', 'R2'), page=1)
+切分后的切片: {'document_id': 'policy/earphone.md', 'chunk_id': 'policy/earphone.md#page=1:0-30', 'text': '定制耳机支持签收后 7 天内申请售后，适用 R2 退款条款。', 'start': 0, 'end': 30, 'entities': ['定制耳机', 'R2'], 'page': 1}
+```
+
+如果团队使用的是 **LlamaIndex**，只需把插件 ID 换成 `importer.llamaindex.documents`（读取 `doc.doc_id`、`doc.text` 与 `doc.metadata.get("entities")`）。拿到切片或 `SourceDocument` 后，如何构建证据图并生成单跳、多跳测试题见[从证据图生成多跳题](/evaluate/rag/synthesis)。

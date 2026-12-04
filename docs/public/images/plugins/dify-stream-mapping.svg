@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-label="Dify Agent 流式事件到评测字段与 WorkflowTrace 的映射关系">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#64748b" />
+    </marker>
+    <style>
+      .title { font: 600 14px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .sub { font: 500 12px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .mono { font: 500 11.5px "Paper Mono", ui-monospace, SFMono-Regular, Consolas, monospace; fill: #1e293b; }
+      .mono-sm { font: 500 10.5px "Paper Mono", ui-monospace, SFMono-Regular, Consolas, monospace; fill: #334155; }
+      .badge { font: 600 10.5px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Outer surface -->
+  <rect x="0" y="0" width="900" height="430" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+
+  <!-- Column headers -->
+  <text x="32" y="34" class="title">1. Dify Agent SSE 事件帧（单轮对话）</text>
+  <text x="348" y="34" class="title">2. 解析与隐私开关</text>
+  <text x="580" y="34" class="title">3. 评测样本字段与 WorkflowTrace</text>
+
+  <!-- Left column: SSE frames -->
+  <rect x="24" y="50" width="286" height="354" rx="10" fill="#f8fafc" stroke="#cbd5e1" />
+
+  <!-- Frame 1: agent_thought -->
+  <rect x="38" y="66" width="258" height="148" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
+  <rect x="48" y="76" width="112" height="20" rx="4" fill="#dbeafe" />
+  <text x="56" y="90" class="mono-sm" fill="#1d4ed8">agent_thought</text>
+  <text x="168" y="90" class="sub">（同一 id 多次快照）</text>
+  <text x="48" y="114" class="mono-sm">tool_activity: {tool_name, status}</text>
+  <text x="48" y="133" class="mono-sm">tool_input: '{"order_id":"42"}'</text>
+  <text x="48" y="152" class="mono-sm">observation: '{"paid":true}'</text>
+  <rect x="48" y="166" width="238" height="36" rx="5" fill="#fef2f2" stroke="#fecaca" />
+  <text x="56" y="182" class="mono-sm" fill="#b91c1c">thought: "内部思考过程..."</text>
+  <text x="56" y="196" class="badge" fill="#dc2626">自动丢弃，不写入评测轨迹</text>
+
+  <!-- Frame 2: agent_message / message -->
+  <rect x="38" y="228" width="258" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+  <rect x="48" y="238" width="170" height="20" rx="4" fill="#f1f5f9" />
+  <text x="56" y="252" class="mono-sm">agent_message / message</text>
+  <text x="48" y="276" class="mono-sm">answer: "订单 42 已支付。"</text>
+  <text x="48" y="292" class="sub">流式拼接或按最终替换帧组装回答</text>
+
+  <!-- Frame 3: message_end -->
+  <rect x="38" y="314" width="258" height="76" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5" />
+  <rect x="48" y="324" width="102" height="20" rx="4" fill="#dcfce7" />
+  <text x="56" y="338" class="mono-sm" fill="#15803d">message_end</text>
+  <text x="48" y="360" class="mono-sm">task_id / conversation_id</text>
+  <text x="48" y="378" class="mono-sm">metadata.usage (prompt/completion)</text>
+
+  <!-- Middle column: DifyTurn processor -->
+  <rect x="342" y="82" width="196" height="288" rx="10" fill="#eef2ff" stroke="#818cf8" stroke-width="1.5" />
+  <text x="440" y="110" text-anchor="middle" class="title" fill="#312e81">DifyTurn 解析器</text>
+  <text x="440" y="130" text-anchor="middle" class="sub">两种入口共用同一规则</text>
+
+  <rect x="356" y="144" width="168" height="46" rx="6" fill="#ffffff" stroke="#c7d2fe" />
+  <text x="366" y="163" class="mono-sm" fill="#3730a3">runner.dify.agent</text>
+  <text x="366" y="180" class="sub">在线 POST /chat-messages</text>
+
+  <rect x="356" y="198" width="168" height="46" rx="6" fill="#ffffff" stroke="#c7d2fe" />
+  <text x="366" y="217" class="mono-sm" fill="#3730a3">importer.dify.trace</text>
+  <text x="366" y="234" class="sub">离线读取已保存事件流</text>
+
+  <rect x="356" y="258" width="168" height="98" rx="6" fill="#ffffff" stroke="#fcd34d" />
+  <text x="366" y="277" class="badge" fill="#92400e">控制开关</text>
+  <text x="366" y="296" class="mono-sm">include_trace=True</text>
+  <text x="366" y="311" class="sub">运行器额外输出 trace 字段</text>
+  <text x="366" y="330" class="mono-sm">include_content=True</text>
+  <text x="366" y="345" class="sub">保留工具实参、返回值与 output</text>
+
+  <!-- Right column: Outputs -->
+  <rect x="572" y="50" width="304" height="354" rx="10" fill="#f8fafc" stroke="#cbd5e1" />
+
+  <!-- Top box: Runner output -->
+  <rect x="586" y="66" width="276" height="86" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="598" y="86" class="badge" fill="#0f766e">运行器基础输出（逐题返回）</text>
+  <text x="598" y="108" class="mono">response: "订单 42 已支付。"</text>
+  <text x="598" y="128" class="mono">conversation_id: "chat-42"</text>
+  <text x="598" y="144" class="sub">传给下一题即可续接多轮追问</text>
+
+  <!-- Bottom box: WorkflowTrace -->
+  <rect x="586" y="166" width="276" height="224" rx="8" fill="#ffffff" stroke="#6366f1" stroke-width="1.5" />
+  <text x="598" y="188" class="badge" fill="#4338ca">WorkflowTrace（轨迹结构）</text>
+  <text x="598" y="208" class="mono-sm">run_id: task_id | message_id</text>
+
+  <!-- Root step -->
+  <rect x="598" y="218" width="252" height="58" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+  <text x="608" y="236" class="mono-sm">step_id="turn"  kind="workflow"</text>
+  <text x="608" y="253" class="mono-sm">status="success" (收到 message_end)</text>
+  <text x="608" y="269" class="mono-sm">input_tokens / output_tokens</text>
+
+  <!-- Child tool step -->
+  <rect x="614" y="286" width="236" height="92" rx="6" fill="#eef2ff" stroke="#a5b4fc" />
+  <text x="624" y="304" class="mono-sm">parent_id="turn"  kind="tool"</text>
+  <text x="624" y="321" class="mono-sm">name="lookup_order"  call_id</text>
+  <text x="624" y="338" class="mono-sm">status: succeeded → "success"</text>
+  <text x="624" y="355" class="mono-sm" fill="#4338ca">arguments / result (需开启 content)</text>
+  <text x="624" y="370" class="sub" fill="#b45309">无 tool_activity 时标为 incomplete</text>
+
+  <!-- Arrows -->
+  <line x1="310" y1="138" x2="338" y2="180" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#arrow)" />
+  <line x1="310" y1="264" x2="338" y2="226" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-muted)" />
+  <line x1="310" y1="352" x2="338" y2="265" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  <line x1="538" y1="168" x2="582" y2="112" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-muted)" />
+  <line x1="538" y1="250" x2="582" y2="268" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#arrow)" />
+</svg>

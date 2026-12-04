@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-label="Deep Agents 主从委派树与 LangGraph Command 状态脱敏关系">
+  <defs>
+    <marker id="da-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="da-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <style>
+      .title { font: 600 14px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .sub { font: 500 12px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .mono { font: 500 11.5px "Paper Mono", ui-monospace, SFMono-Regular, Consolas, monospace; fill: #1e293b; }
+      .mono-sm { font: 500 10.5px "Paper Mono", ui-monospace, SFMono-Regular, Consolas, monospace; fill: #334155; }
+      .badge { font: 600 10.5px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="900" height="430" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+
+  <text x="28" y="34" class="title">Deep Agents 多智能体委派轨迹树（importer.deepagents.trace）</text>
+
+  <!-- Supervisor container -->
+  <rect x="28" y="52" width="520" height="148" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+  <rect x="42" y="64" width="196" height="22" rx="5" fill="#e2e8f0" />
+  <text x="52" y="79" class="mono-sm" fill="#0f172a">主智能体  agent_id="supervisor"</text>
+
+  <!-- Supervisor task step -->
+  <rect x="42" y="96" width="492" height="90" rx="8" fill="#ffffff" stroke="#6366f1" stroke-width="1.5" />
+  <text x="56" y="118" class="mono">name="task"   kind="tool"   step_id="run-task"</text>
+  <text x="56" y="138" class="mono-sm" fill="#4338ca">call_id="delegate-42"   status="success"</text>
+  <text x="56" y="158" class="mono-sm">arguments={"subagent_type": "researcher", "description": "核对订单 42"}</text>
+  <text x="56" y="176" class="mono-sm" fill="#059669">result="订单 42 已核实"  （从 Command.update 提取对应工具回复）</text>
+
+  <!-- Delegation link arrow -->
+  <line x1="160" y1="186" x2="160" y2="230" stroke="#4f46e5" stroke-width="2" marker-end="url(#da-arrow)" />
+  <rect x="174" y="198" width="356" height="24" rx="5" fill="#eef2ff" stroke="#c7d2fe" />
+  <text x="184" y="214" class="mono-sm" fill="#3730a3">委派关联：call_id == attributes["deepagents.delegation_call_id"]</text>
+
+  <!-- Subagent container -->
+  <rect x="68" y="234" width="480" height="172" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5" />
+  <rect x="82" y="246" width="198" height="22" rx="5" fill="#dcfce7" />
+  <text x="92" y="261" class="mono-sm" fill="#166534">子智能体  agent_id="researcher"</text>
+
+  <!-- Subagent workflow step -->
+  <rect x="82" y="276" width="452" height="40" rx="6" fill="#ffffff" stroke="#bbf7d0" />
+  <text x="94" y="294" class="mono-sm">name="researcher"   kind="workflow"   parent_id="run-task"</text>
+  <text x="94" y="309" class="mono-sm" fill="#15803d">attributes={"deepagents.delegation_call_id": "delegate-42"}</text>
+
+  <!-- Subagent business tool step -->
+  <rect x="106" y="324" width="428" height="70" rx="6" fill="#ffffff" stroke="#34d399" stroke-width="1.5" />
+  <text x="118" y="343" class="mono">name="lookup_order"   kind="tool"   call_id="lookup-42"</text>
+  <text x="118" y="362" class="mono-sm">agent_id="researcher"   arguments={"order_id": "42"}   result="42"</text>
+  <text x="118" y="381" class="mono-sm" fill="#15803d">attributes={"deepagents.delegation_call_id": "delegate-42"}</text>
+
+  <!-- Right side: Two callout cards (State Redaction + Final Output) -->
+  <!-- Card 1: Command state filtering -->
+  <rect x="576" y="52" width="296" height="186" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" />
+  <text x="592" y="76" class="title" fill="#92400e">安全提取 Command 工具回复</text>
+  <text x="592" y="98" class="sub">LangGraph 的 task 委派返回 Command(update=...)：</text>
+  <rect x="592" y="108" width="264" height="58" rx="6" fill="#ffffff" stroke="#fde68a" />
+  <text x="602" y="126" class="mono-sm" fill="#15803d">✓ messages 中匹配 call_id 的 tool 回复</text>
+  <text x="602" y="145" class="mono-sm" fill="#dc2626">✗ files / todos / 其他私有图状态字段</text>
+  <text x="602" y="160" class="sub" fill="#b91c1c">不会混入评测轨迹或外泄</text>
+  <text x="592" y="188" class="sub">若子调用返回 status="error"，主 Agent 的</text>
+  <text x="592" y="206" class="sub">task 步骤也会同步标为 status="error"。</text>
+  <text x="592" y="224" class="sub">未开启 include_content 时系统提示词亦不落盘。</text>
+
+  <!-- Card 2: Final output extraction -->
+  <rect x="576" y="254" width="296" height="152" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="592" y="278" class="title">根链最终回答提取</text>
+  <text x="592" y="300" class="sub">当开启 include_content=True 时：</text>
+  <rect x="592" y="310" width="264" height="54" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="602" y="329" class="mono-sm">根链 on_chain_end 的 messages[-1]</text>
+  <text x="602" y="348" class="mono-sm" fill="#0f766e">→ WorkflowTrace.output = "已完成退款核实"</text>
+  <text x="592" y="384" class="sub">一份事件流即可同时评测：主从工具调用参数</text>
+  <text x="592" y="400" class="sub">+ 最终对用户的自然语言回复。</text>
+
+  <line x1="534" y1="142" x2="572" y2="142" stroke="#059669" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#da-green)" />
+</svg>

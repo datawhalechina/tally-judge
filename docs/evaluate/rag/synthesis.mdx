@@ -86,7 +86,7 @@ uv run python multihop.py
 
 - **按实体关联切片**。已有实体标签时用上例的 `build_graph(chunks)`。若实体还没标注，可让 `await build_entity_graph(chunks, llm=model)` 从原文抽取实体再连边。这两个函数都在 `tallyjudge.plugins.synthesis.graph`。
 - **按摘要和实体关联已有切片**。用 `await build_chunk_graph(chunks, llm=model, embeddings=embeddings)` 做抽取和嵌入，保留索引已有的 `chunk_id`。
-- **从原始文档起步**。用 `tallyjudge.sdk.documents.SourceDocument(document_id, text)` 封装每份原文，再调用 `await build_document_graph(documents, llm=model, embeddings=embeddings)`。如果都是很短的资料，将每段作为已有切片处理。两个异步建图函数 `build_chunk_graph` 和 `build_document_graph` 均来自 `tallyjudge.plugins.synthesis.transforms`。
+- **从原始文档起步**。用 `tallyjudge.sdk.documents.SourceDocument(document_id, text)` 封装每份原文（已有 LangChain 或 LlamaIndex 文档对象时可直接通过 `importer.langchain.documents` / `importer.llamaindex.documents` 转换，见[导入文档构建题集](/plugins/langchain#导入-langchain与-llamaindex文档构建题集)），再调用 `await build_document_graph(documents, llm=model, embeddings=embeddings)`。如果都是很短的资料，将每段作为已有切片处理。两个异步建图函数 `build_chunk_graph` 和 `build_document_graph` 均来自 `tallyjudge.plugins.synthesis.transforms`。
 
 如果使用线上抽取或嵌入服务，需要为相应的模型配置凭据。异步建图后，在同一个事件循环中调用 `await generator.arun(graph, testset_size=...)` 出题。
 

@@ -129,8 +129,16 @@ export default defineConfig({
           items: [
             "/plugins",
             {
-              label: "插件使用",
-              items: ["/plugins/catalog", "/plugins/usage", "/plugins/runners"],
+              label: "框架与平台接入",
+              items: [
+                "/plugins/dify",
+                "/plugins/langchain",
+                "/plugins/deepagents",
+              ],
+            },
+            {
+              label: "通用运行与管理",
+              items: ["/plugins/runners", "/plugins/usage", "/plugins/catalog"],
             },
             {
               label: "插件开发",

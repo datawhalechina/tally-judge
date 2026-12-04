@@ -1,0 +1,207 @@
+---
+title: 接入 Deep Agents 多智能体
+sidebar:
+  label: 接入 Deep Agents
+description: 导入 Deep Agents 的 v2 事件流，保留主从智能体身份与委派调用关联，安全剥离私有图状态并评分。
+---
+
+使用 [Deep Agents](https://github.com/langchain-ai/deepagents) 编排主从多智能体（Supervisor + Sub-agents）时，一次用户请求往往先由主 Agent 调用内置的 `task` 工具派发任务，再由子 Agent 调用具体的业务工具完成操作。
+
+如果只用普通事件导入，很难分清某个工具是谁调的，还会遇到 LangGraph `Command(update=...)` 把内部文件、待办列表等私有状态混进工具输出的问题。**`importer.deepagents.trace`**（随核心包内置，继承并扩展自 `importer.langchain.trace`）专门针对这套多智能体事件流做了三项适配：
+
+<Frame caption="Deep Agents 主从委派关系在 WorkflowTrace 中的映射及 Command 私有状态过滤">
+  ![Deep Agents 多智能体委派轨迹树](/images/plugins/deepagents-delegation-tree.svg)
+</Frame>
+
+1. **标记每个步骤的执行者（`step.agent_id`）**：自动读取 v2 事件 `metadata["lc_agent_name"]`，区分主智能体（如 `"supervisor"`）与各个子智能体（如 `"researcher"`）。
+2. **串联主从委派调用链（`deepagents.delegation_call_id`）**：主智能体调用 `task` 工具会产生一个 `call_id`（如 `"delegate-42"`）；子智能体在这次派活下产生的所有步骤，都会在 `step.attributes["deepagents.delegation_call_id"]` 写入同一个 ID，一眼定位某次业务工具调用归属于哪次任务委派。
+3. **过滤 `Command` 私有状态并提取最终回答**：当 `task` 工具通过 LangGraph `Command(update=...)` 回传图状态更新时，导入器只提取匹配 `call_id` 的工具回复写入 `step.result`（若子任务失败则同步标为 `status="error"`），丢弃无关消息与其他私有状态字段；开启 `include_content=True` 时，根链结束的最终无工具调用 AI 回复会自动填入 `trace.output`。
+
+## 在真实 Deep Agents 应用中采集并评测
+
+把 `agent.astream_events(..., version="v2")` 放进 `@experiment` 函数中，一次运行即可同时返回最终回复 `trace.output` 与完整的多智能体 `trace`：
+
+```python
+import deepagents
+from tallyjudge import Dataset, create_importer, create_metric, experiment
+
+agent = deepagents.create_deep_agent(
+    name="supervisor",
+    model="openai:gpt-4.1-mini",
+    subagents=[
+        {
+            "name": "researcher",
+            "description": "查询订单与支付状态",
+            "system_prompt": "根据订单号调用工具核实状态并如实汇报。",
+            "tools": [lookup_order],
+        }
+    ],
+)
+
+importer = create_importer("importer.deepagents.trace", include_content=True)
+
+@experiment
+async def run_deep_agent(row: dict) -> dict:
+    events = [
+        event
+        async for event in agent.astream_events(
+            {"messages": [{"role": "user", "content": row["user_input"]}]},
+            version="v2",
+        )
+    ]
+    trace = importer.convert(events)
+    return {
+        "response": trace.output,
+        "trace": trace.model_dump(mode="json"),
+    }
+```
+
+:::tip[什么时候开启 `include_content=True`？]
+与 LangChain 轨迹导入器一样，默认 `include_content=False` 会隐藏系统提示词、工具实参、工具返回值以及最终回答（`trace.output` 为 `None`）。只要你需要核对 `tool_arguments`、使用 `trace.output` 评最终回答，或者排查子 Agent 拿到的工具返回内容，就传入 `include_content=True`。
+:::
+
+## 本地直接运行：核对主从委派与子 Agent 工具参数
+
+下面的示例直接复现一次 `supervisor` 委派 `researcher` 查询订单 42 的 v2 事件流（包含 `Command.update` 形态的委派返回与无关私有状态字段），无需安装额外扩展或配置模型密钥即可在本地运行验证：
+
+```python
+from tallyjudge import Dataset, Evaluator, create_importer, create_metric
+
+events = [
+    {
+        "event": "on_chain_start",
+        "run_id": "root-run",
+        "parent_ids": [],
+        "name": "supervisor_graph",
+        "metadata": {"lc_agent_name": "supervisor"},
+        "data": {},
+    },
+    # 主 Agent 调用内置 task 工具把查单任务派给 researcher
+    {
+        "event": "on_tool_start",
+        "run_id": "task-step",
+        "parent_ids": ["root-run"],
+        "name": "task",
+        "metadata": {"lc_agent_name": "supervisor"},
+        "data": {
+            "input": {
+                "type": "tool_call",
+                "id": "delegate-42",
+                "args": {"subagent_type": "researcher", "description": "核对订单 42"},
+            }
+        },
+    },
+    # 子 Agent 执行具体的业务工具 lookup_order
+    {
+        "event": "on_tool_start",
+        "run_id": "sub-tool",
+        "parent_ids": ["root-run", "task-step"],
+        "name": "lookup_order",
+        "metadata": {
+            "lc_agent_name": "researcher",
+            "lc_subagent_tool_call_id": "delegate-42",
+        },
+        "data": {
+            "input": {"type": "tool_call", "id": "lookup-42", "args": {"order_id": "42"}}
+        },
+    },
+    {
+        "event": "on_tool_end",
+        "run_id": "sub-tool",
+        "parent_ids": ["root-run", "task-step"],
+        "name": "lookup_order",
+        "data": {
+            "output": {
+                "type": "tool",
+                "tool_call_id": "lookup-42",
+                "status": "success",
+                "content": "paid",
+            }
+        },
+    },
+    # task 工具通过 Command(update=...) 返回结果，其中夹杂了私有状态字段 todos
+    {
+        "event": "on_tool_end",
+        "run_id": "task-step",
+        "parent_ids": ["root-run"],
+        "name": "task",
+        "data": {
+            "output": {
+                "update": {
+                    "todos": ["internal-secret-note"],
+                    "messages": [
+                        {
+                            "type": "tool",
+                            "tool_call_id": "delegate-42",
+                            "status": "success",
+                            "content": "订单 42 已核实为已支付。",
+                        }
+                    ],
+                }
+            }
+        },
+    },
+    # 根链结束，最后一条 AI 消息给出对用户的最终答复
+    {
+        "event": "on_chain_end",
+        "run_id": "root-run",
+        "parent_ids": [],
+        "name": "supervisor_graph",
+        "data": {
+            "output": {
+                "messages": [
+                    {"type": "ai", "content": "已为您核实，订单 42 已完成支付。"}
+                ]
+            }
+        },
+    },
+]
+
+trace = create_importer("importer.deepagents.trace", include_content=True).convert(events)
+print("最终回答:", trace.output)
+for step in trace.steps:
+    if step.kind == "tool":
+        print(
+            f"工具={step.name} 执行者={step.agent_id} "
+            f"call_id={step.call_id} 委派源={step.attributes.get('deepagents.delegation_call_id')} "
+            f"结果={step.result}"
+        )
+
+sample = {
+    "case_id": "order-42",
+    "response": trace.output,
+    "reference": "订单 42",
+    "trace": trace.model_dump(mode="json"),
+    "expected_calls": [
+        {
+            "name": "task",
+            "arguments": {"subagent_type": "researcher", "description": "核对订单 42"},
+        },
+        {"name": "lookup_order", "arguments": {"order_id": "42"}},
+    ],
+}
+presence = create_metric("metric.text.string_presence")
+tool_args = create_metric("metric.workflow.tool_arguments")
+run = Evaluator([presence, tool_args]).run(Dataset.from_records([sample]))
+scores = run.row_for("order-42").metrics
+print("回答包含订单号:", scores[presence.spec.id].value)
+print("主从工具实参匹配:", scores[tool_args.spec.id].value)
+```
+
+标准输出：
+
+```text
+最终回答: 已为您核实，订单 42 已完成支付。
+工具=task 执行者=supervisor call_id=delegate-42 委派源=None 结果=订单 42 已核实为已支付。
+工具=lookup_order 执行者=researcher call_id=lookup-42 委派源=delegate-42 结果=paid
+回答包含订单号: 1.0
+主从工具实参匹配: 1.0
+```
+
+## 定位多智能体失败原因
+
+当某道题在多智能体协作中失分时，可以按下面顺序排查 `trace.steps`：
+
+1. **先看主智能体的 `task` 步骤**：如果 `step.name == "task"` 的 `arguments["subagent_type"]` 选错了子智能体，或在 `description` 里漏掉了关键订单号，问题出在主智能体的路由或派活提示词。
+2. **再按 `deepagents.delegation_call_id` 查子智能体步骤**：如果 `task` 传参无误，筛选 `step.attributes.get("deepagents.delegation_call_id") == task_step.call_id` 的所有子步骤，检查子智能体是否漏调了业务工具或传错了实参。
+3. **留意未结束的事件流**：若流在中途被截断（只有 `on_tool_start` 没有 `on_tool_end`），对应步骤状态为 `incomplete`，工具召回与序列等指标会返回 `undefined`（`incomplete_trace`），避免把半截日志当成零分样本。更多 Agent 验收指标选型见[评测 Agent 的工具调用和最终状态](/evaluate/agent)。

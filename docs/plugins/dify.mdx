@@ -1,0 +1,230 @@
+---
+title: 接入 Dify 应用与流式日志
+sidebar:
+  label: 接入 Dify
+description: 在线调用已发布的 Dify Agent 应用跑题评分，或离线导入保存的 SSE 事件流核对工具调用与实参。
+---
+
+TallyJudge 提供两个配套插件接入 Dify **Agent / 聊天助手**应用：
+
+- **`runner.dify.agent`**（需安装 `tallyjudge[dify]`）：在线调用已发布应用的 `/chat-messages` 流式接口，逐题拿回最终回答、会话 ID，并可按需同时记录工具调用轨迹。
+- **`importer.dify.trace`**（随核心包内置，无需额外依赖）：离线读取保存下来的单轮 SSE 事件帧，在本地还原 `WorkflowTrace` 核对工具名称、状态与实参，省去重复请求线上应用的开销。
+
+:::note[适用应用类型]
+这两个插件针对使用 `/chat-messages` 对话流式协议的 **Dify Agent / 聊天助手**应用。若传入独立 **Workflow（工作流）** 应用产生的事件（带 `workflow_run_id`），解析器会主动报错提示类型不符。
+:::
+
+## 在线直连与离线导入怎么选
+
+<Frame caption="两种 Dify 接入链路对比：在线流式请求已发布应用，或离线导入已保存的 SSE 事件帧">
+  ![Dify 在线运行与离线导入对比](/images/plugins/dify-modes.svg)
+</Frame>
+
+## 在 Dify 后台准备连接信息
+
+在线运行前，先在 Dify Studio 打开目标 Agent 应用，确认三项配置：
+
+<Steps>
+  <Step title="核对输入变量（inputs）与挂载工具">
+    在应用**编排**页查看「变量」列表（如下图中的必填字段 `channel`）以及「工具」区域。评测时样本里的 `user_input` 会作为用户提问（`query`）发送，额外表单变量通过字典字段 `inputs`（如 `{"channel": "web"}`）传入；如果应用没有额外必填变量，不传 `inputs` 即可。
+
+    <Frame caption="Dify Agent 编排页：核对输入变量名（对应样本 inputs）、已启用工具，修改后点击右上角「发布」">
+      ![Dify Agent 编排页变量与工具配置](/images/plugins/dify-studio-orchestrate.png)
+    </Frame>
+  </Step>
+  <Step title="发布应用并查看 API Endpoint 地址">
+    点击右上角 **发布 → 发布更新** 使最新编排生效，再进入左侧菜单的 **访问入口**（旧版界面称「访问 API」），在 **后端服务 API** 卡片中查看 **API Endpoint** 地址：
+    - Dify 云端版默认为 `https://api.dify.ai/v1`（运行器默认值，无需额外填写）。
+    - Docker / 私有化部署实例形如 `http://你的域名或IP/v1`，创建运行器时传给 `base_url`。
+
+    <Frame caption="Dify 访问入口页：在「后端服务 API」卡片复制 API Endpoint 地址，下方可管理 API 密钥">
+      ![Dify 访问入口与后端服务 API 地址](/images/plugins/dify-studio-endpoint.png)
+    </Frame>
+  </Step>
+  <Step title="创建并复制应用专属 API 密钥">
+    点击「后端服务 API」卡片下方的 **API 密钥 → 创建密钥**，复制生成的 `app-...` 密钥。运行器默认从环境变量 `DIFY_API_KEY` 读取该密钥（也可通过 `api_key_env` 改成其他环境变量名）。
+
+    <Frame caption="创建应用专属的 app-... 密钥并传给 DIFY_API_KEY">
+      ![Dify API 密钥管理弹窗](/images/plugins/dify-studio-api-key.png)
+    </Frame>
+  </Step>
+</Steps>
+
+## 事件流如何映射为评测字段
+
+在线运行器和离线导入器底层共用同一套事件流解析逻辑。单轮对话收到不同 SSE 事件时，提取规则如下：
+
+<Frame caption="Dify 单轮 SSE 事件帧到评测输出及 WorkflowTrace 的映射关系（内部思考文本 thought 会自动剔除）">
+  ![Dify 流式事件与评测轨迹字段映射](/images/plugins/dify-stream-mapping.svg)
+</Frame>
+
+通过两个布尔参数按需控制保留的数据粒度：
+
+| 配置组合 | 返回 / 保留的内容 | 适用评测场景 |
+| --- | --- | --- |
+| 默认（`include_trace=False`） | 仅返回 `response` 与 `conversation_id` | 只评最终回复质量（精确匹配、关键词、RAG 忠实度等） |
+| `include_trace=True` | 额外返回 `trace`（含工具名、`call_id`、成功/失败状态、Token 用量），工具入参与结果留空 | 核对工具召回率、精确率、调用顺序、步骤效率或禁用工具 |
+| `include_trace=True, include_content=True`（或离线导入设 `include_content=True`） | 同时保留工具的 `arguments`、`result` 及 `trace.output`（内部 `thought` 推理文本仍自动丢弃） | 核对工具实参（`tool_arguments`）或请裁判检查目标完成度（`goal_completion`） |
+
+## 运行与评分示例
+
+<Tabs sync={false}>
+  <Tab title="在线运行已发布的 Dify Agent">
+
+先安装 `dify` 扩展（引入异步 HTTP 客户端 `httpx`）：
+
+<CodeGroup>
+
+```bash pip
+python -m pip install "tallyjudge[dify]"
+```
+
+```bash uv
+uv add "tallyjudge[dify]"
+```
+
+</CodeGroup>
+
+下面的脚本调用已发布的售后 Agent，传入自定义变量 `inputs`，同时抓回最终回答与完整工具调用轨迹，一次核对「回答是否提及订单号」与「查单工具是否传对了 `order_id`」：
+
+```python
+import os
+
+from tallyjudge import Dataset, create_metric, create_runner, experiment
+
+# 直接在脚本内设置默认密钥；若终端已导出 DIFY_API_KEY 则优先沿用外部环境变量
+os.environ.setdefault("DIFY_API_KEY", "app-替换为你的Dify应用密钥")
+
+runner = create_runner(
+    "runner.dify.agent",
+    # 私有部署时取消下一行注释并替换为实际地址：
+    # base_url="http://127.0.0.1/v1",
+    user="tallyjudge-eval",
+    include_trace=True,
+    include_content=True,
+    timeout=60.0,
+)
+
+cases = Dataset.from_records([
+    {
+        "case_id": "order-42",
+        "user_input": "帮我查一下订单 42 是否已经支付。",
+        "inputs": {"channel": "web"},
+        "reference": "42",
+        "expected_calls": [
+            {"name": "lookup_order", "arguments": {"order_id": "42"}},
+        ],
+    },
+])
+
+metrics = [
+    create_metric("metric.text.string_presence"),
+    create_metric("metric.workflow.tool_arguments"),
+]
+run = experiment(runner).run(cases, metrics=metrics)
+row = run.row_for("order-42")
+print("运行状态:", row.task.status)
+print("应用输出:", row.task.output["response"], "会话ID:", row.task.output["conversation_id"])
+for metric_id, score in row.metrics.items():
+    print(metric_id, score.status, score.value, score.details)
+```
+
+需要测**多轮追问**时，每条样本默认开启新会话；把上一轮 `row.task.output["conversation_id"]` 填入下一条样本的 `"conversation_id"` 字段，并保持相同的 `user` 参数，Dify 就会在同一会话上下文里继续作答。
+
+  </Tab>
+  <Tab title="离线导入 SSE 事件流（本地可直接运行）">
+
+如果网关或业务日志已经把 Dify `/chat-messages` 返回的每条 `data: {...}` JSON 帧存了下来，无需安装额外扩展，也不需要应用密钥，直接用 `importer.dify.trace` 在本地还原轨迹并打分。
+
+将下面代码保存为 `score_dify_trace.py` 并运行：
+
+```python
+from tallyjudge import Dataset, Evaluator, create_importer, create_metric
+
+# 模拟从 Dify 流式响应解码出的一轮完整 SSE data 帧（含内部思考、工具生命周期与最终回答）
+sse_events = [
+    {
+        "event": "agent_thought",
+        "id": "thought-0",
+        "task_id": "task-42",
+        "message_id": "msg-42",
+        "conversation_id": "conv-42",
+        "thought": "先调用订单查询工具确认支付状态",
+    },
+    {
+        "event": "agent_thought",
+        "id": "thought-1",
+        "task_id": "task-42",
+        "message_id": "msg-42",
+        "conversation_id": "conv-42",
+        "tool": "lookup_order",
+        "tool_input": '{"order_id": "42"}',
+        "observation": '{"paid": true}',
+        "tool_activity": {
+            "tool_name": "lookup_order",
+            "tool_call_id": "call-1",
+            "status": "succeeded",
+        },
+    },
+    {
+        "event": "message",
+        "task_id": "task-42",
+        "message_id": "msg-42",
+        "conversation_id": "conv-42",
+        "answer": "订单 42 已完成支付。",
+    },
+    {
+        "event": "message_end",
+        "task_id": "task-42",
+        "message_id": "msg-42",
+        "conversation_id": "conv-42",
+        "metadata": {"usage": {"prompt_tokens": 28, "completion_tokens": 12}},
+    },
+]
+
+trace = create_importer("importer.dify.trace", include_content=True).convert(sse_events)
+print("run_id:", trace.run_id, "最终回答:", trace.output)
+print("步骤列表:", [(s.kind, s.name, s.status, s.arguments) for s in trace.steps])
+
+sample = {
+    "case_id": trace.run_id,
+    "response": trace.output,
+    "reference": "42",
+    "trace": trace.model_dump(mode="json"),
+    "expected_calls": [{"name": "lookup_order", "arguments": {"order_id": "42"}}],
+}
+presence = create_metric("metric.text.string_presence")
+tool_args = create_metric("metric.workflow.tool_arguments")
+result = Evaluator([presence, tool_args]).run(Dataset.from_records([sample]))
+scores = result.row_for("task-42").metrics
+print("包含订单号:", scores[presence.spec.id].value)
+print("工具实参匹配:", scores[tool_args.spec.id].value)
+```
+
+标准输出：
+
+```text
+run_id: task-42 最终回答: 订单 42 已完成支付。
+步骤列表: [('workflow', 'dify.agent', 'success', None), ('tool', 'lookup_order', 'success', {'order_id': '42'})]
+包含订单号: 1.0
+工具实参匹配: 1.0
+```
+
+如果日志存成了每行一个 JSON 对象的 `.jsonl` 文件，直接流式传入即可：
+
+```python
+import json
+from tallyjudge import create_importer
+
+with open("dify-turn.jsonl", encoding="utf-8") as f:
+    trace = create_importer("importer.dify.trace", include_content=True).convert(map(json.loads, f))
+```
+
+  </Tab>
+</Tabs>
+
+## 常见排查点
+
+- **工具指标返回 `undefined`（原因码 `incomplete_trace`）**：新版 Dify Agent 事件带有 `tool_activity.status`（如 `succeeded`、`failed`），导入器据此记录工具真实成败；较早版本的 Dify 或部分自定义模式只在 `agent_thought` 里给出 `tool` 名称和 `observation`，没有明确执行状态。为避免把中断或失败的调用误判为成功，这类步骤会保留为 `status="incomplete"`，要求完整轨迹的指标会诚实返回 `undefined`。
+- **工具参数指标返回 `undefined`（原因码 `arguments_not_recorded`）**：检查创建运行器或导入器时是否漏传了 `include_content=True`（在线运行器还需同时传 `include_trace=True`）。
+- **报错 `Dify events belong to different turns`**：传给 `importer.dify.trace` 的事件序列混入了多轮对话或多个请求的帧。每次 `convert(...)` 只传入同一轮问答（相同 `task_id` / `message_id`）的事件。

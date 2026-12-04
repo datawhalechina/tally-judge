@@ -96,4 +96,4 @@ print(row.task.status, row.task.output, row.metrics[metric.spec.id].value)
 
 自托管实例通过 `base_url="https://你的实例/v1"` 指定 API 地址。每道题默认开启新会话，需要追问时，将上一轮返回的 `conversation_id` 显式传入下一条样本，并沿用同一 `user`。题目里的 `inputs` 字典可用于传递应用定义的变量。评分参考值由评测端保管。
 
-只评回答时，运行器返回 `response` 和 `conversation_id`。创建时加上 `include_trace=True` 可同时返回这次运行的轨迹；还要查看工具输入和返回原文时，再设置 `include_content=True`。可用的过程指标取决于平台记录的工具状态。事件格式见 [Dify Agent 流式 API](https://docs.dify.ai/en/api-reference/guides/agent)，其他框架的日志见[导入其他框架的运行记录](/evaluate/agent/traces)。
+只评回答时，运行器返回 `response` 和 `conversation_id`。创建时加上 `include_trace=True` 可同时返回这次运行的轨迹；还要查看工具输入和返回原文时，再设置 `include_content=True`。后台取密钥位置、事件映射及离线 SSE 日志导入见[接入 Dify](/plugins/dify)，LangChain 与多智能体框架见[接入 LangChain](/plugins/langchain)、[接入 Deep Agents](/plugins/deepagents) 及[从日志核对工具参数](/evaluate/agent/traces)。

@@ -43,7 +43,7 @@ for plugin in registry.list(kind="importer"):
 - **Python 代码**：按插件公布的 ID 调用对应的工厂函数，例如 `create_metric(...)`、`create_runner(...)` 或 `create_importer(...)`。
 - **Suite 与命令行**：直接在 `suite.toml` 的 `plugin = "..."` 或 `tallyjudge run --metric ...` 中填写该插件 ID。
 
-如果手头是在线应用或现成框架日志，先按数据形态[选择运行器或导入器](/plugins#接入应用或日志)。第一次跑本地评测可从[第一次本地评测](/evaluate/quickstart)开始。
+如果手头是在线应用或现成框架日志，先按数据形态[选择运行器或导入器](/plugins#按手头材料选择接入方式)。第一次跑本地评测可从[第一次本地评测](/evaluate/quickstart)开始。
 
 ## 控制加载哪些插件
 
