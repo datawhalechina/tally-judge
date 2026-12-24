@@ -327,9 +327,18 @@ def check_installation():
         "cache",
     }
     assert not any(name.startswith("tallyjudge.plugins.") for name in sys.modules)
-    for plugin_id in ("importer.deepagents.trace", "importer.dify.trace"):
+    for plugin_id in (
+        "importer.deepagents.trace",
+        "importer.dify.trace",
+        "importer.dify.workflow",
+        "importer.openai.messages_trace",
+    ):
         assert create_importer(plugin_id).plugin_id == plugin_id
     assert registry.spec("runner.dify.agent").install_extra == "dify"
+    assert registry.spec("runner.dify.workflow").install_extra == "dify"
+    assert registry.spec("runner.ragflow.chat").install_extra == "ragflow"
+    assert registry.spec("runner.fastgpt.chat").install_extra == "fastgpt"
+    assert create_metric("metric.data.json_schema").spec.id == "metric.data.json_schema"
     assert (
         registry.describe("metric.data.table_comparison").id
         == "metric.data.table_comparison"

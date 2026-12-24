@@ -2,17 +2,17 @@
 title: 接入 Dify 应用与流式日志
 sidebar:
   label: 接入 Dify
-description: 在线调用已发布的 Dify Agent 应用跑题评分，或离线导入保存的 SSE 事件流核对工具调用与实参。
+description: 在线流式调用已发布的 Dify Agent 或 Workflow 应用跑题评分，或离线导入保存的 SSE 事件流核对工具调用、节点轨迹与知识库召回切片。
 ---
 
-TallyJudge 提供两个配套插件接入 Dify **Agent / 聊天助手**应用：
+TallyJudge 提供四款配套插件完整覆盖 **Dify Agent / 聊天助手** 与 **Dify Workflow / Chatflow** 两类应用：
 
-- **`runner.dify.agent`**（需安装 `tallyjudge[dify]`）：在线调用已发布应用的 `/chat-messages` 流式接口，逐题拿回最终回答、会话 ID，并可按需同时记录工具调用轨迹。
-- **`importer.dify.trace`**（随核心包内置，无需额外依赖）：离线读取保存下来的单轮 SSE 事件帧，在本地还原 `WorkflowTrace` 核对工具名称、状态与实参，省去重复请求线上应用的开销。
-
-:::note[适用应用类型]
-这两个插件针对使用 `/chat-messages` 对话流式协议的 **Dify Agent / 聊天助手**应用。若传入独立 **Workflow（工作流）** 应用产生的事件（带 `workflow_run_id`），解析器会主动报错提示类型不符。
-:::
+- **Dify Agent / 聊天助手**（`/chat-messages` 协议）：
+  - **`runner.dify.agent`**（需 `tallyjudge[dify]`）：在线流式调用已发布 Agent，拿回最终回答、会话 ID 及可选工具调用轨迹。
+  - **`importer.dify.trace`**（核心包内置）：离线读取单轮 `agent_thought` / `message` SSE 事件帧，还原 `WorkflowTrace`。
+- **Dify Workflow / Chatflow**（`/workflows/run` 与 Chatflow `/chat-messages` 节点流协议）：
+  - **`runner.dify.workflow`**（需 `tallyjudge[dify]`）：在线流式执行已发布 Workflow（默认 `app_mode="workflow"`）或 Chatflow（`app_mode="chatflow"`），自动提取输出、`knowledge-retrieval` 检索切片（含 `retriever_resources` 去重汇总）及可选节点轨迹。
+  - **`importer.dify.workflow`**（核心包内置）：离线将 `workflow_started`、`node_started`、`node_finished`、`workflow_finished` 与 `message_end` 事件折叠为 `WorkflowTrace`（工具节点与 `http-request` 节点自动映射为 `kind="tool"`，可直接用 `metric.workflow.tool_*` 验收）。
 
 ## 在线直连与离线导入怎么选
 
@@ -221,10 +221,63 @@ with open("dify-turn.jsonl", encoding="utf-8") as f:
 ```
 
   </Tab>
+  <Tab title="在线或离线评测 Dify Workflow / Chatflow">
+
+- 如果应用在 Dify Studio 中创建为**批处理工作流（Workflow）**，在线调用使用 `runner.dify.workflow`（默认 `app_mode="workflow"`，走 `/workflows/run`，把样本 `user_input` 填入 `inputs[input_field]`；结束节点只有单个变量时自动取该变量，多变量且未指定 `output_key` 时完整序列化为 JSON）：
+- 如果应用创建为**对话工作流（Chatflow / Advanced Chat）**，其后端走 `/chat-messages` 且事件流携带 `workflow_run_id`，只需传 `app_mode="chatflow"` 即可直接调用并支持 `conversation_id` 多轮续接：
+
+```python
+import os
+from tallyjudge import Dataset, create_metric, create_runner, experiment
+
+os.environ.setdefault("DIFY_API_KEY", "app-替换为你的Dify工作流密钥")
+
+runner = create_runner(
+    "runner.dify.workflow",
+    # 若目标应用为 Chatflow（对话流），改为 app_mode="chatflow"
+    app_mode="workflow",
+    input_field="query",
+    output_key="result",
+    include_trace=True,
+    include_content=True,
+)
+# 工作流或 Chatflow 内含「知识库检索」节点时会自动返回去重后的 retrieved_contexts / retrieved_context_ids，
+# 含「工具」或「HTTP 请求」节点时会映射为 trace 中的 tool 步骤：
+# run = experiment(runner).run(cases, metrics=[...])
+```
+
+已有工作流或 Chatflow 的 SSE 节点帧时，无需安装额外扩展，直接用 `importer.dify.workflow` 在本地离线转换并核对工具节点入参：
+
+```python
+from tallyjudge import create_importer
+
+wf_events = [
+    {"event": "workflow_started", "workflow_run_id": "wf-1", "data": {"workflow_id": "w1"}},
+    {
+        "event": "node_finished",
+        "workflow_run_id": "wf-1",
+        "data": {
+            "id": "n1",
+            "node_id": "tool_lookup",
+            "node_type": "tool",
+            "title": "lookup_order",
+            "status": "succeeded",
+            "inputs": {"order_id": "42"},
+            "outputs": {"paid": True},
+        },
+    },
+    {"event": "workflow_finished", "workflow_run_id": "wf-1", "data": {"status": "succeeded", "outputs": {"result": "已支付"}}},
+]
+trace = create_importer("importer.dify.workflow", include_content=True).convert(wf_events)
+print(trace.run_id, [(s.kind, s.name, s.status, s.arguments) for s in trace.steps])
+```
+
+  </Tab>
 </Tabs>
 
 ## 常见排查点
 
 - **工具指标返回 `undefined`（原因码 `incomplete_trace`）**：新版 Dify Agent 事件带有 `tool_activity.status`（如 `succeeded`、`failed`），导入器据此记录工具真实成败；较早版本的 Dify 或部分自定义模式只在 `agent_thought` 里给出 `tool` 名称和 `observation`，没有明确执行状态。为避免把中断或失败的调用误判为成功，这类步骤会保留为 `status="incomplete"`，要求完整轨迹的指标会诚实返回 `undefined`。
 - **工具参数指标返回 `undefined`（原因码 `arguments_not_recorded`）**：检查创建运行器或导入器时是否漏传了 `include_content=True`（在线运行器还需同时传 `include_trace=True`）。
+- **报错 `Expected Dify Agent events, received a workflow run`**：你的应用在 Dify 中属于 **Chatflow（对话工作流）** 而非传统 Agent。请改用 `create_runner("runner.dify.workflow", app_mode="chatflow")`（在线）或 `create_importer("importer.dify.workflow")`（离线）。
 - **报错 `Dify events belong to different turns`**：传给 `importer.dify.trace` 的事件序列混入了多轮对话或多个请求的帧。每次 `convert(...)` 只传入同一轮问答（相同 `task_id` / `message_id`）的事件。

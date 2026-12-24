@@ -1,6 +1,6 @@
 ---
 title: 内置指标速查
-description: 对照全部 36 项内置指标的输入字段、构造参数表、模型调用量、分数方向与无定义边界，并用单条样本验证计分。
+description: 对照全部 37 项内置指标的输入字段、构造参数表、模型调用量、分数方向与无定义边界，并用单条样本验证计分。
 ---
 
 ## 指标一览
@@ -30,6 +30,7 @@ description: 对照全部 36 项内置指标的输入字段、构造参数表、
 | [`metric.text.string_similarity`](#metrictextstring_similarity) | 本地 + `text-distance` | `0～1` | ↑ |
 | [`metric.text.semantic_similarity`](#metrictextsemantic_similarity) | `embeddings` | `-1～1` 或 `0/1` | ↑ |
 | [`metric.sql.semantic_equivalence`](#metricsqlsemantic_equivalence) | `llm` | `0` 或 `1` | ↑ |
+| [`metric.data.json_schema`](#metricdatajson_schema) | 本地内置 | `0` 或 `1` | ↑ |
 | [`metric.data.table_comparison`](#metricdatatable_comparison) | 本地 + `table-comparison` | `0～1` | ↑ |
 | [`metric.custom.numeric`](#metriccustomnumeric) | `llm` | 默认 `0～1` | 依标准而定 |
 | [`metric.custom.categorical`](#metriccustomcategorical) | `llm` | 类别标签 | 按标签统计 |
@@ -616,6 +617,36 @@ await score(
     llm=judge,
 )
 # 若裁判判为等价，得 1.0
+```
+
+</Expandable>
+
+### `metric.data.json_schema` <Badge variant="success">本地 0 请求</Badge> [#metricdatajson_schema]
+
+在本地确定性核对 `response` 是否为合法有限 JSON，以及是否符合可选的 JSON Schema（支持 `type`、`properties`、`required`、`additionalProperties`、`items`、`enum`、`const`、`pattern`、数值与长度边界、`anyOf` / `oneOf` / `allOf` 及本地 `#/$defs/...` 引用，可直接传入 Pydantic `Model.model_json_schema()`）。`details` 保留 `valid_json` 与违规路径列表 `errors`。
+
+- **输入字段**：`response`。
+
+**构造参数**
+
+<TypeTable type={{"json_schema": {"type": "dict[str, Any] | None", "default": "None", "description": "目标 JSON Schema 字典；省略时仅校验 JSON 语法合法性。"}, "allow_markdown_fence": {"type": "bool", "default": "False", "description": "是否允许先剥离外层 Markdown JSON 代码块围栏再解析。"}}} />
+
+- **每样本调用**：本地计算，模型请求 0 次。
+- **输出**：0 或 1。有效字符串输入均可计分。
+
+<Expandable title="查看单条样本调用示例">
+
+```python
+await score(
+    "metric.data.json_schema",
+    {"response": '{"order_id": "ORD-42"}'},
+    json_schema={
+        "type": "object",
+        "properties": {"order_id": {"type": "string", "pattern": "^ORD-\\d+$"}},
+        "required": ["order_id"],
+    },
+)
+# 1.0
 ```
 
 </Expandable>

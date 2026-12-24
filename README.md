@@ -13,10 +13,10 @@ TallyJudge 是 Datawhale 维护的 Python AI 应用评测库，提供命令行�
 
 完整教程、指标选型和参考文档见 **[TallyJudge 文档站](https://datawhalechina.github.io/tally-judge/)**：
 
-- **入门与选型**：[安装指南](https://datawhalechina.github.io/tally-judge/evaluate/installation/) · [第一个离线示例](https://datawhalechina.github.io/tally-judge/evaluate/quickstart/) · [设计评测与读懂报告](https://datawhalechina.github.io/tally-judge/evaluate/evaluation-flow/) · [按验收问题选指标（36 项）](https://datawhalechina.github.io/tally-judge/evaluate/metric-selection/)
+- **入门与选型**：[安装指南](https://datawhalechina.github.io/tally-judge/evaluate/installation/) · [第一个离线示例](https://datawhalechina.github.io/tally-judge/evaluate/quickstart/) · [设计评测与读懂报告](https://datawhalechina.github.io/tally-judge/evaluate/evaluation-flow/) · [按验收问题选指标（37 项）](https://datawhalechina.github.io/tally-judge/evaluate/metric-selection/)
 - **评测场景**：[RAG 评测与建图出题](https://datawhalechina.github.io/tally-judge/evaluate/rag/quickstart/) · [Agent 工具与轨迹](https://datawhalechina.github.io/tally-judge/evaluate/agent/) · [多轮对话](https://datawhalechina.github.io/tally-judge/evaluate/conversation/) · [Text2SQL](https://datawhalechina.github.io/tally-judge/evaluate/text2sql/)
 - **工程与闭环**：[Suite 套件复跑](https://datawhalechina.github.io/tally-judge/evaluate/runs/suites/) · [保存与比较结果](https://datawhalechina.github.io/tally-judge/evaluate/runs/results/) · [运行分析](https://datawhalechina.github.io/tally-judge/evaluate/runs/analysis/) · [提示词优化](https://datawhalechina.github.io/tally-judge/evaluate/runs/optimization/) · [CI 门禁与回放](https://datawhalechina.github.io/tally-judge/evaluate/runs/ci/)
-- **插件与参考**：[内置插件清单（65 个）](https://datawhalechina.github.io/tally-judge/plugins/catalog/) · [HTTP 与命令行运行器](https://datawhalechina.github.io/tally-judge/plugins/runners/) · [插件开发 SDK](https://datawhalechina.github.io/tally-judge/plugins/sdk/) · [样本字段约定](https://datawhalechina.github.io/tally-judge/evaluate/reference/fields/)
+- **插件与参考**：[内置插件清单（71 个）](https://datawhalechina.github.io/tally-judge/plugins/catalog/) · [HTTP 与命令行运行器](https://datawhalechina.github.io/tally-judge/plugins/runners/) · [插件开发 SDK](https://datawhalechina.github.io/tally-judge/plugins/sdk/) · [样本字段约定](https://datawhalechina.github.io/tally-judge/evaluate/reference/fields/)
 
 ## 安装
 
@@ -27,7 +27,7 @@ uv add tallyjudge
 # 或使用 pip：python -m pip install tallyjudge
 ```
 
-按需添加可选扩展：`openai`（OpenAI 兼容裁判与嵌入）、`text-distance`（字符串与检索文本相似度）、`table-comparison`（CSV 结果表比较）、`dify`（Dify Agent 运行器）、`synthesis-graph`（多跳证据图）、`dspy`（MIPROv2 提示词优化）、`mlflow`（事件追踪），以及 `langchain`、`llama-index`、`tiktoken`、`hf-tokenizers`。详见[安装与可选依赖](https://datawhalechina.github.io/tally-judge/evaluate/installation/)。
+按需添加可选扩展：`openai`（OpenAI 兼容裁判与嵌入）、`text-distance`（字符串与检索文本相似度）、`table-comparison`（CSV 结果表比较）、`dify`（Dify Agent / Workflow 运行器）、`ragflow`（RAGFlow 助手运行器）、`fastgpt`（FastGPT 应用运行器）、`synthesis-graph`（多跳证据图）、`dspy`（MIPROv2 提示词优化）、`mlflow`（事件追踪），以及 `langchain`、`llama-index`、`tiktoken`、`hf-tokenizers`。详见[安装与可选依赖](https://datawhalechina.github.io/tally-judge/evaluate/installation/)。
 
 ### 仓库自带的可运行 RAG 示例
 
@@ -134,8 +134,8 @@ print(result.summary["metric.library.length_ratio"]["mean"])  # 1.0
 
 ### 4. 评测应用、Agent 轨迹与多轮对话
 
-- **逐题调用应用**：用 `@experiment` 包装同步/异步应用函数，或使用内置运行器 `runner.http.json`、`runner.command.json`、`runner.dify.agent`（详见[接入自己的应用](https://datawhalechina.github.io/tally-judge/evaluate/runs/applications/)与[运行器协议](https://datawhalechina.github.io/tally-judge/plugins/runners/)）。评测时 `user_input`、`reference`、`rubrics` 及 `reference_` / `expected_` / `forbidden_` 字段固定从数据集读取，应用输出留在 `row.task.output` 中参与对比。
-- **Agent 轨迹与最终状态**：将执行记录传入 `trace`（或用 7 种内置轨迹导入器从 LangChain / Deep Agents / Dify / OTLP / ATIF / Inspect AI / JSONL 转换），本地即可核对工具召回、顺序、参数、步骤效率、禁用工具与业务最终状态；另可用 `metric.workflow.goal_completion` 结合工具返回结果判定目标完成度，或用 `metric.conversation.criteria` 评估多轮对话。详见 [Agent 评测](https://datawhalechina.github.io/tally-judge/evaluate/agent/)、[日志导入](https://datawhalechina.github.io/tally-judge/evaluate/agent/traces/)与[多轮对话评测](https://datawhalechina.github.io/tally-judge/evaluate/conversation/)。
+- **逐题调用应用**：用 `@experiment` 包装同步/异步应用函数，或使用内置运行器 `runner.http.json`、`runner.command.json`、`runner.dify.agent`、`runner.dify.workflow`、`runner.ragflow.chat`、`runner.fastgpt.chat`（详见[接入自己的应用](https://datawhalechina.github.io/tally-judge/evaluate/runs/applications/)与[运行器协议](https://datawhalechina.github.io/tally-judge/plugins/runners/)）。评测时 `user_input`、`reference`、`rubrics` 及 `reference_` / `expected_` / `forbidden_` 字段固定从数据集读取，应用输出留在 `row.task.output` 中参与对比。
+- **Agent 轨迹与最终状态**：将执行记录传入 `trace`（或用 9 种内置轨迹导入器从标准 OpenAI `messages` / LangChain / Deep Agents / Dify Agent & Workflow / OTLP / ATIF / Inspect AI / JSONL 转换），本地即可核对工具召回、顺序、参数、步骤效率、禁用工具与业务最终状态；另可用 `metric.workflow.goal_completion` 结合工具返回结果判定目标完成度，或用 `metric.conversation.criteria` 评估多轮对话。详见 [Agent 评测](https://datawhalechina.github.io/tally-judge/evaluate/agent/)、[日志导入](https://datawhalechina.github.io/tally-judge/evaluate/agent/traces/)与[多轮对话评测](https://datawhalechina.github.io/tally-judge/evaluate/conversation/)。
 
 ```python
 from tallyjudge import Dataset, Evaluator, create_metric
@@ -208,9 +208,9 @@ uv run tallyjudge manifest my_plugin_package
 
 ## 全部内置指标与插件清单
 
-TallyJudge 当前注册了 **65 个内置插件**（36 项指标 + 29 个模型、运行器、导入器、出题、存储、分析与优化插件）。按验收问题选择指标见[指标选型矩阵](https://datawhalechina.github.io/tally-judge/evaluate/metric-selection/)，完整参数与无定义边界见[内置指标速查](https://datawhalechina.github.io/tally-judge/evaluate/reference/metrics/)与[内置插件清单](https://datawhalechina.github.io/tally-judge/plugins/catalog/)。
+TallyJudge 当前注册了 **71 个内置插件**（37 项指标 + 34 个模型、运行器、导入器、出题、存储、分析与优化插件）。按验收问题选择指标见[指标选型矩阵](https://datawhalechina.github.io/tally-judge/evaluate/metric-selection/)，完整参数与无定义边界见[内置指标速查](https://datawhalechina.github.io/tally-judge/evaluate/reference/metrics/)与[内置插件清单](https://datawhalechina.github.io/tally-judge/plugins/catalog/)。
 
-### 内置指标（36 项）
+### 内置指标（37 项）
 
 | 指标 | 所需字段 | 评分方式 |
 |---|---|---|
@@ -235,6 +235,7 @@ TallyJudge 当前注册了 **65 个内置插件**（36 项指标 + 29 个模型�
 | `metric.text.string_similarity` | `response`、`reference` | 归一化字符距离相似度（需 `text-distance`）。 |
 | `metric.text.semantic_similarity` | `reference`、`response` | 嵌入向量余弦相似度，可配二值 `threshold`。 |
 | `metric.sql.semantic_equivalence` | `response`、`reference`（可选 `reference_contexts`） | 裁判分别解释两条 SQL 并结合表结构判定语义等价。 |
+| `metric.data.json_schema` | `response` | 本地校验 JSON 语法及可选 JSON Schema（含 `$defs`/`$ref`）合规性，保留违规路径明细。 |
 | `metric.data.table_comparison` | `response`、`reference` | 本地按行位置或列比较两份 CSV 结果表（需 `table-comparison`）。 |
 | `metric.workflow.tool_sequence` | `trace`、`expected_tools` | 成功工具调用序列（名称、次数与顺序）完全匹配得 `1.0`。 |
 | `metric.workflow.tool_recall` | `trace`、`expected_tools` | 期望工具中至少成功调用过一次的比例。 |
@@ -251,13 +252,13 @@ TallyJudge 当前注册了 **65 个内置插件**（36 项指标 + 29 个模型�
 | `metric.custom.rubric_with_reference` | `response`、`reference` 等 | 裁判对照参考答案与全局五档 `rubrics` 打分并给理由。 |
 | `metric.custom.instance_rubric` | `rubrics` 及所需内容字段 | 每条样本自带五档 `rubrics` 标准，由裁判逐题评分。 |
 
-### 其他内置插件（29 个）
+### 其他内置插件（34 个）
 
 | 种类 | 内置插件 ID |
 |---|---|
 | 语言模型与嵌入 | `model.openai_compatible.chat_completions`、`model.replay.jsonl`、`embedding.openai_compatible.embeddings` |
-| 应用运行器 | `runner.http.json`、`runner.command.json`、`runner.dify.agent` |
-| 日志与文档导入器 | `importer.jsonl.trace`、`importer.langchain.trace`、`importer.deepagents.trace`、`importer.dify.trace`、`importer.otlp.openinference`、`importer.atif.trajectory`、`importer.inspect.log`、`importer.langchain.documents`、`importer.llamaindex.documents` |
+| 应用运行器 | `runner.http.json`、`runner.command.json`、`runner.dify.agent`、`runner.dify.workflow`、`runner.ragflow.chat`、`runner.fastgpt.chat` |
+| 日志与文档导入器 | `importer.openai.messages_trace`、`importer.jsonl.trace`、`importer.langchain.trace`、`importer.deepagents.trace`、`importer.dify.trace`、`importer.dify.workflow`、`importer.otlp.openinference`、`importer.atif.trajectory`、`importer.inspect.log`、`importer.langchain.documents`、`importer.llamaindex.documents` |
 | 出题器 | `synthesis.testset.single_hop`、`synthesis.testset.multi_hop`、`synthesis.testset.mixed`、`synthesis.testset.rag` |
 | 存储、缓存与事件 | `storage.local.jsonl`、`storage.local.memory`、`cache.local.sqlite`、`event.local.jsonl`、`event.mlflow.tracking` |
 | 分析与提示词优化 | `analyzer.summary.by_field`、`analyzer.stability.repeats`、`analyzer.agreement.with_labels`、`optimization.prompt.genetic`、`optimization.prompt.dspy_mipro` |

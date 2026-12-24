@@ -1,0 +1,138 @@
+---
+title: 接入 RAGFlow 与 FastGPT
+sidebar:
+  label: 接入 RAGFlow 与 FastGPT
+description: 在线调用 RAGFlow 聊天助手或 FastGPT 应用，自动提取模型回答、引用知识库切片与片段 ID 进行 RAG 评测。
+---
+
+TallyJudge 内置了面向 **RAGFlow** 与 **FastGPT** 两大企业知识库平台的在线运行器（底层均基于异步 HTTP 客户端 `httpx`），能够自动将平台接口返回的**最终回答、知识库引用切片正文与唯一片段 ID** 映射为标准的 `response`、`retrieved_contexts` 和 `retrieved_context_ids`，直接衔接检索召回率与回答忠实度指标。
+
+| 平台运行器 ID | 安装扩展 | 默认密钥环境变量 | 自动提取的输出字段 |
+| --- | --- | --- | --- |
+| `runner.ragflow.chat` | `tallyjudge[ragflow]` | `RAGFLOW_API_KEY` | `response`、`retrieved_contexts`、`retrieved_context_ids`、`session_id` |
+| `runner.fastgpt.chat` | `tallyjudge[fastgpt]` | `FASTGPT_API_KEY` | `response`、`retrieved_contexts`（跨节点保序去重）、`retrieved_context_ids`、`response_id` |
+
+## 运行与评测示例
+
+<Tabs sync={false}>
+  <Tab title="接入 RAGFlow 聊天助手">
+
+先安装 `ragflow` 扩展并导出你的 RAGFlow API 密钥：
+
+<CodeGroup>
+
+```bash uv
+uv add "tallyjudge[ragflow]"
+```
+
+```bash pip
+python -m pip install "tallyjudge[ragflow]"
+```
+
+</CodeGroup>
+
+在 RAGFlow 后台创建聊天助手并取得 `chat_id` 后，`runner.ragflow.chat` 会在单轮样本未提供 `session_id` 时先通过 `/api/v1/chats/{chat_id}/sessions` 创建隔离会话（规避 RAGFlow 未带 `session_id` 时仅返回开场白、忽略提问的接口行为），再请求 `/api/v1/chats/{chat_id}/completions` 并从 `data.reference` 中提取命中切片正文与 `chunk_id`：
+
+```python eval_ragflow.py
+import os
+
+from tallyjudge import Dataset, create_metric, create_runner, experiment
+
+os.environ.setdefault("RAGFLOW_API_KEY", "ragflow-替换为你的密钥")
+
+runner = create_runner(
+    "runner.ragflow.chat",
+    base_url="http://127.0.0.1:9380",
+    chat_id="替换为你的助手chat_id",
+    timeout=60.0,
+)
+
+cases = Dataset.from_records([
+    {
+        "case_id": "return-window",
+        "user_input": "签收后多久可以申请无理由退货？",
+        "reference": "7天",
+        # 若知识库切片 ID 已标注，可在本地零成本核算检索召回率：
+        "reference_context_ids": ["dfd6e8032383b8aaf94f89737e2dc0f1"],
+    },
+])
+
+metrics = [
+    create_metric("metric.text.string_presence"),
+    create_metric("metric.retrieval.id_context_recall"),
+]
+run = experiment(runner).run(cases, metrics=metrics)
+row = run.row_for("return-window")
+print("回答:", row.task.output["response"])
+print("召回块 ID:", row.task.output["retrieved_context_ids"])
+for key, score in row.metrics.items():
+    print(key, score.status, score.value)
+```
+
+需要测试**多轮对话续接**时，将上一轮 `row.task.output["session_id"]` 填入下一条样本的 `"session_id"` 字段即可沿用同一会话上下文。
+
+  </Tab>
+
+  <Tab title="接入 FastGPT 应用">
+
+先安装 `fastgpt` 扩展并准备该应用专属的 API Key（在 FastGPT 应用「发布渠道 → API 访问」中创建，密钥本身已绑定目标应用）：
+
+<CodeGroup>
+
+```bash uv
+uv add "tallyjudge[fastgpt]"
+```
+
+```bash pip
+python -m pip install "tallyjudge[fastgpt]"
+```
+
+</CodeGroup>
+
+`runner.fastgpt.chat` 在调用 `/api/v1/chat/completions` 时会自动开启 `detail=True`，遍历返回的 `responseData` 提取 `quoteList`，并**对跨节点（如 `datasetSearchNode` 与 `chatNode`）重复携带的相同引用按出现顺序自动去重**，避免重复计数影响排序精确率：
+
+```python eval_fastgpt.py
+import os
+
+from tallyjudge import Dataset, create_metric, create_runner, experiment
+
+os.environ.setdefault("FASTGPT_API_KEY", "fastgpt-替换为你的应用密钥")
+
+runner = create_runner(
+    "runner.fastgpt.chat",
+    # 私有化部署请改为实际服务地址，如 "http://127.0.0.1:3000"
+    base_url="https://api.fastgpt.in",
+    timeout=60.0,
+)
+
+cases = Dataset.from_records([
+    {
+        "case_id": "library-hours",
+        "user_input": "图书馆哪天闭馆？",
+        # 可选：向 FastGPT 工作流传入全局变量与指定会话 ID
+        "variables": {"campus": "main"},
+        "reference": "周一",
+        "reference_context_ids": ["654f2e49b64caef1d9431e8b"],
+    },
+])
+
+metrics = [
+    create_metric("metric.text.string_presence"),
+    create_metric("metric.retrieval.id_context_recall"),
+]
+run = experiment(runner).run(cases, metrics=metrics)
+row = run.row_for("library-hours")
+print("回答:", row.task.output["response"])
+print("去重后的引用切片:", row.task.output["retrieved_contexts"])
+for key, score in row.metrics.items():
+    print(key, score.status, score.value)
+```
+
+如果样本中已按多轮对话格式提供 `"messages"` 数组，运行器会直接发送该 `messages` 列表代替单轮 `user_input`。
+
+  </Tab>
+</Tabs>
+
+## 结合大模型裁判检查回答忠实度
+
+当题集中尚未标注 `reference_context_ids` 时，两个运行器提取出的 `retrieved_contexts` 与 `response` 可直接交给 `metric.rag.faithfulness` 或 `metric.rag.context_precision_without_reference` 评估检索质量与幻觉比例，无需人工预标切片 ID。配置方式见 **[给第一条 RAG 回答评分](/evaluate/rag/quickstart)**，完整构造参数表见 **[内置插件清单](/plugins/catalog#运行器)**。

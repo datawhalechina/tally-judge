@@ -94,7 +94,8 @@ TallyJudge 需要 **Python 3.12 或更高版本**。核心包仅直接依赖 `py
 | 扩展名 | 引入的依赖包 | 解锁的内置插件与能力 |
 | --- | --- | --- |
 | `openai` | `openai` | OpenAI 兼容裁判模型（`model.openai_compatible.chat_completions`）与嵌入模型（`embedding.openai_compatible.embeddings`） |
-| `dify` | `httpx` | 在线流式调用已发布的 Dify Agent 应用（`runner.dify.agent`）；离线日志导入器 `importer.dify.trace` 无需此扩展 |
+| `dify` | `httpx` | 在线流式调用已发布的 Dify Agent（`runner.dify.agent`）或 Workflow（`runner.dify.workflow`）；离线日志导入器无需此扩展 |
+| `ragflow` / `fastgpt` | `httpx` | 在线调用 RAGFlow 聊天助手（`runner.ragflow.chat`）或 FastGPT 应用（`runner.fastgpt.chat`）并自动提取引用切片 |
 | `text-distance` | `rapidfuzz` | 本地字符串距离相似度与无 ID 检索文本匹配（`metric.text.string_similarity`、`metric.retrieval.text_context_*`） |
 | `table-comparison` | `datacompy`, `pandas` | 本地按行或按列比对 Text2SQL 查询结果 CSV 表（`metric.data.table_comparison`） |
 | `synthesis-graph` | `networkx`, `rapidfuzz`, `scikit-network`, `tiktoken` | 构建多跳证据图（`EvidenceGraph`）并按实体重叠或摘要相似度配对切片出题 |

@@ -27,11 +27,13 @@ dependencies = ["pydantic>=2,<3"]
 [project.optional-dependencies]
 dify = ["httpx>=0.28,<1"]
 dspy = ["dspy[optuna]>=3.5,<4"]
+fastgpt = ["httpx>=0.28,<1"]
 hf-tokenizers = ["tokenizers>=0.20,<1"]
 langchain = ["langchain-core>=0.3,<2"]
 llama-index = ["llama-index-core>=0.12,<1"]
 mlflow = ["mlflow-skinny>=3,<4"]
 openai = ["openai>=2,<3"]
+ragflow = ["httpx>=0.28,<1"]
 synthesis-graph = [
     "networkx>=3,<4",
     "rapidfuzz>=3,<4",

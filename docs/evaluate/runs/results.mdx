@@ -111,7 +111,7 @@ TallyJudge 提供两种语义严格的比较入口，分别对应不同的工程
 
 | 比较函数 / CLI 模式 | 适用场景 | 配对校验规则 |
 | --- | --- | --- |
-| **`compare_experiments(left, right)`**<br />CLI：`runs compare ... --mode experiment`（默认） | **对比两版应用、检索参数或业务提示词**（通过 `@experiment` 或 Suite `[task]` 在同一份题集上运行） | 要求显式提供 `case_id`，且两侧题集控制输入、参考答案与指标配置完全一致；允许应用产出的 `response`、`retrieved_contexts`、`retrieved_context_ids`（或通过 `output_fields` 声明的输出列）不同。 |
+| **`compare_experiments(left, right)`**<br />CLI：`runs compare ... --mode experiment`（默认） | **对比两版应用、检索参数或业务提示词**（既支持 `@experiment` / Suite `[task]` 在线运行，也支持两份保留了输入的离线回答 JSONL 评分存档） | 要求显式提供 `case_id`，且两侧题集控制输入、参考答案与指标配置完全一致；允许应用产出的 `response`、`retrieved_contexts`、`retrieved_context_ids`（或通过 `output_fields` 声明的输出列）不同。 |
 | **`compare_runs(left, right)`**<br />CLI：`runs compare ... --mode run` | **复核同一批固定回答的重评一致性**（排查在线裁判波动或回放一致性） | 要求样本输入、应用输出与指标配置快照全部一致，仅比较两次评分的数值差异 `delta = right - left`。 |
 
 :::note[注意分数方向对胜负的影响]

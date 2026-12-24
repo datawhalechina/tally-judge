@@ -3272,6 +3272,9 @@ dify = [
 dspy = [
     { name = "dspy", extra = ["optuna"] },
 ]
+fastgpt = [
+    { name = "httpx" },
+]
 hf-tokenizers = [
     { name = "tokenizers" },
 ]
@@ -3286,6 +3289,9 @@ mlflow = [
 ]
 openai = [
     { name = "openai" },
+]
+ragflow = [
+    { name = "httpx" },
 ]
 synthesis-graph = [
     { name = "networkx" },
@@ -3322,6 +3328,8 @@ requires-dist = [
     { name = "datacompy", marker = "extra == 'table-comparison'", specifier = ">=0.19.5,<1" },
     { name = "dspy", extras = ["optuna"], marker = "extra == 'dspy'", specifier = ">=3.5,<4" },
     { name = "httpx", marker = "extra == 'dify'", specifier = ">=0.28,<1" },
+    { name = "httpx", marker = "extra == 'fastgpt'", specifier = ">=0.28,<1" },
+    { name = "httpx", marker = "extra == 'ragflow'", specifier = ">=0.28,<1" },
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=0.3,<2" },
     { name = "llama-index-core", marker = "extra == 'llama-index'", specifier = ">=0.12,<1" },
     { name = "mlflow-skinny", marker = "extra == 'mlflow'", specifier = ">=3,<4" },
@@ -3336,7 +3344,7 @@ requires-dist = [
     { name = "tiktoken", marker = "extra == 'tiktoken'", specifier = ">=0.8,<1" },
     { name = "tokenizers", marker = "extra == 'hf-tokenizers'", specifier = ">=0.20,<1" },
 ]
-provides-extras = ["dify", "dspy", "hf-tokenizers", "langchain", "llama-index", "mlflow", "openai", "synthesis-graph", "table-comparison", "text-distance", "tiktoken"]
+provides-extras = ["dify", "dspy", "fastgpt", "hf-tokenizers", "langchain", "llama-index", "mlflow", "openai", "ragflow", "synthesis-graph", "table-comparison", "text-distance", "tiktoken"]
 
 [package.metadata.requires-dev]
 dev = [

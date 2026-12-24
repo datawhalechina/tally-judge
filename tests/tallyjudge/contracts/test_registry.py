@@ -51,6 +51,7 @@ def test_builtin_configuration_is_strict_and_rejects_unknown_fields():
         ("metric.custom.categorical", {"criteria": "quality", "labels": [1]}),
         ("metric.custom.rubric_with_reference", {"rubrics": {"a": 1}}),
         ("metric.custom.rubric_without_reference", {"rubrics": []}),
+        ("metric.data.json_schema", {"allow_markdown_fence": "yes"}),
         ("metric.data.table_comparison", {"mode": "invalid"}),
         ("metric.rag.answer_accuracy", {"max_retries": True}),
         ("metric.rag.answer_correctness", {"beta": True}),

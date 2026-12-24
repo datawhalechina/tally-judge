@@ -2,12 +2,12 @@
 title: 按验收问题选择指标
 sidebar:
   label: 指标选型矩阵
-description: 从业务验收问题与手头具备的数据出发，在全部 36 项内置指标中选择本地确定性规则或大模型裁判。
+description: 从业务验收问题与手头具备的数据出发，在全部 37 项内置指标中选择本地确定性规则或大模型裁判。
 ---
 
 选择评测指标只需确认两件事：**你要验收系统的哪一环**（检索排序、回答依据、工具实参还是业务终态），以及**手头具备哪些对照数据**（是否有参考答案、证据块 ID 或完整工具轨迹）。
 
-下表按五大业务场景收录全部 **36 项内置指标**。徽章标明了每项指标的运行成本与依赖：
+下表按五大业务场景收录全部 **37 项内置指标**。徽章标明了每项指标的运行成本与依赖：
 <Badge variant="success">本地零成本</Badge> 无需任何模型密钥；<Badge variant="accent">LLM 裁判</Badge> 需注入语言模型；<Badge color="purple">Embeddings</Badge> 需注入嵌入模型；<Badge variant="warning">扩展</Badge> 需安装对应可选依赖包。点击任一指标即可查看参数表与最小调用代码。
 
 ## 1. RAG 检索与回答质量（16 项）
@@ -60,10 +60,11 @@ description: 从业务验收问题与手头具备的数据出发，在全部 36 
 
 两种方式如何互补排查 `COUNT(*)` vs `SUM(quantity)` 等隐蔽错误，见 **[Text2SQL 评测](/evaluate/text2sql)**。
 
-## 5. 通用文本与自定义业务规则（9 项）
+## 5. 通用文本、结构化 JSON 与自定义业务规则（10 项）
 
 | 你要验收的问题与手头材料 | 推荐指标 | 成本与依赖 |
 | --- | --- | --- |
+| 接口或结构化抽取要求输出**合法 JSON 且符合指定 JSON Schema / Pydantic 模型** | [JSON Schema 合规 `data.json_schema`](/evaluate/reference/metrics#metricdatajson_schema) | <Badge variant="success">本地零成本</Badge> |
 | 编号、枚举值或固定话术需**逐字符一致**或**包含关键子串** | [完全匹配 `text.exact_match`](/evaluate/reference/metrics#metrictextexact_match)<br />[子串包含 `text.string_presence`](/evaluate/reference/metrics#metrictextstring_presence) | <Badge variant="success">本地零成本</Badge> |
 | 允许轻微拼写差异，或希望按嵌入向量衡量语义接近度（可设二值阈值） | 字符距离：[字符串相似度 `text.string_similarity`](/evaluate/reference/metrics#metrictextstring_similarity)<br />向量余弦：[语义相似度 `text.semantic_similarity`](/evaluate/reference/metrics#metrictextsemantic_similarity) | <Badge variant="warning">text-distance</Badge> 或 <Badge color="purple">Embeddings</Badge> |
 | 按团队自定义自然语言 `criteria` 打数值分、离散等级投票或归入指定分类标签 | [自定义数值裁判 `custom.numeric`](/evaluate/reference/metrics#metriccustomnumeric)<br />[自定义分类裁判 `custom.categorical`](/evaluate/reference/metrics#metriccustomcategorical) | <Badge variant="accent">LLM × strictness</Badge> |

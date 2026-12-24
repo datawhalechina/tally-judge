@@ -318,6 +318,24 @@ def test_cli_plugins_runs_list_compare_check_and_table_formats(tmp_path, capsys)
     win_table = capsys.readouterr().out
     assert "WINS" in win_table and "+1.0000" in win_table
 
+    # Offline `tallyjudge run` outputs also pair directly via `runs compare`
+    assert (
+        main(
+            [
+                "runs",
+                "compare",
+                base_run["run_id"],
+                cand_run["run_id"],
+                "--store",
+                str(store_dir),
+                "--fail-on-regression",
+            ]
+        )
+        == 1
+    )
+    offline_comp = json.loads(capsys.readouterr().out)
+    assert offline_comp["metrics"][EXACT]["losses"] == 1
+
     # Malformed --option or --min-mean exits with code 2
     for bad_args in (
         [

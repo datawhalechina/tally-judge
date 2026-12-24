@@ -42,10 +42,15 @@ PURPOSE = {
     "runner.http.json": "把选中的输入列以 JSON POST 给 HTTP 服务，响应 JSON 对象作为应用输出。",
     "runner.command.json": "每条样本启动一个子进程，从标准输入送入 JSON，从标准输出读回 JSON。",
     "runner.dify.agent": "用 `user_input` 在线调用已发布的 Dify Agent 应用，可同时返回这次运行的工具调用轨迹。",
+    "runner.dify.workflow": "通过 `/workflows/run` 或 `/chat-messages`（`app_mode='chatflow'`）流式运行已发布的 Dify Workflow / Chatflow 应用，自动提取输出、知识库召回切片与可选节点轨迹。",
+    "runner.fastgpt.chat": "调用已发布的 FastGPT 应用（自动开启 `detail=True`），返回模型回答及跨节点保序去重后的知识库引用切片与 ID。",
+    "runner.ragflow.chat": "调用 RAGFlow 聊天助手接口（未传 `session_id` 时自动创建隔离会话），返回模型回答、会话 ID 以及引用的知识库切片正文与 ID。",
     "importer.jsonl.trace": "读取每行一个步骤的 JSONL 文件，转换为统一的 `WorkflowTrace`。",
     "importer.langchain.trace": "把一次运行的 LangChain / LangGraph v2 事件序列折叠成 `WorkflowTrace`。",
     "importer.deepagents.trace": "把 Deep Agents 的 LangChain v2 事件转成轨迹，保留主从子 Agent 委派关系。",
     "importer.dify.trace": "把一轮 Dify Agent 对话的 SSE 流式事件字典转成 `WorkflowTrace`。",
+    "importer.dify.workflow": "把一次 Dify Workflow 或 Chatflow 的节点流式事件（`node_started` / `node_finished` / `message_end`）转成 `WorkflowTrace`。",
+    "importer.openai.messages_trace": "把 OpenAI Chat Completions `messages` 或 Responses / Agents SDK 消息项（含 `tool_calls`、`function_call` 与工具回执）转成 `WorkflowTrace`。",
     "importer.otlp.openinference": "读取使用 OpenInference 属性的 OTLP JSON 导出，得到轨迹。",
     "importer.atif.trajectory": "读取一份 ATIF（Agent Trajectory Interchange Format）轨迹文件，得到轨迹。",
     "importer.inspect.log": "读取 Inspect AI 的 JSON 评测日志，每个样本得到一条可交给 `Dataset.from_records` 的记录。",
@@ -68,13 +73,19 @@ PURPOSE = {
 }
 DEPENDENCY_TYPES = {
     "client": ("AsyncOpenAI | Client", "由调用方创建并管理生命周期的异步客户端实例。"),
-    "language_model": ("LanguageModel", "通过 `create_language_model` 创建的语言模型实例。"),
-    "embedding_model": ("EmbeddingModel", "通过 `create_embedding_model` 创建的嵌入模型实例。"),
+    "language_model": (
+        "LanguageModel",
+        "通过 `create_language_model` 创建的语言模型实例。",
+    ),
+    "embedding_model": (
+        "EmbeddingModel",
+        "通过 `create_embedding_model` 创建的嵌入模型实例。",
+    ),
 }
 
-HEAD = """---
+HEAD_TEMPLATE = """---
 title: 内置插件清单
-description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID、构造参数表与所需可选扩展。
+description: 按种类查阅随 TallyJudge 提供的全部 {total_count} 个内置插件 ID、构造参数表与所需可选扩展。
 ---
 
 从本页查阅随 TallyJudge 安装的全部内置插件 ID 与构造签名。终端中也可随时运行 `tallyjudge plugins list --format table`（或加 `--kind importer` 按种类筛选）查看当前环境已注册的内置及第三方插件。
@@ -109,6 +120,8 @@ TAIL = """
 def _format_annotation(annotation: Any) -> str:
     if annotation is None or annotation is type(None):
         return "None"
+    if hasattr(annotation, "__value__"):
+        return _format_annotation(annotation.__value__)
     origin = get_origin(annotation)
     args = get_args(annotation)
     if origin is not None:
@@ -133,14 +146,18 @@ def type_table(spec) -> str:
     props: dict[str, dict[str, Any]] = {}
 
     for dep_name, dep_kind in spec.dependencies.items():
-        type_label, desc = DEPENDENCY_TYPES.get(dep_kind, (dep_kind, "注入的插件依赖对象。"))
+        type_label, desc = DEPENDENCY_TYPES.get(
+            dep_kind, (dep_kind, "注入的插件依赖对象。")
+        )
         props[dep_name] = {
             "type": type_label,
             "required": True,
             "description": desc,
         }
     for dep_name, dep_kind in spec.optional_dependencies.items():
-        type_label, desc = DEPENDENCY_TYPES.get(dep_kind, (dep_kind, "可选注入的插件依赖对象。"))
+        type_label, desc = DEPENDENCY_TYPES.get(
+            dep_kind, (dep_kind, "可选注入的插件依赖对象。")
+        )
         props[dep_name] = {
             "type": f"{type_label} | None",
             "default": "None",
@@ -165,11 +182,15 @@ def type_table(spec) -> str:
 
 
 def plugin_section(kind: str) -> str:
-    entries = [f"\n## {SECTIONS[kind]}\n\n通过 `from tallyjudge import {FACTORY[kind]}` 按插件 ID 创建实例。"]
+    entries = [
+        f"\n## {SECTIONS[kind]}\n\n通过 `from tallyjudge import {FACTORY[kind]}` 按插件 ID 创建实例。"
+    ]
     for spec in sorted(registry.list(kind=kind), key=lambda item: item.id):
         badges = []
         if spec.install_extra:
-            badges.append(f'<Badge variant="warning">扩展: {spec.install_extra}</Badge>')
+            badges.append(
+                f'<Badge variant="warning">扩展: {spec.install_extra}</Badge>'
+            )
         else:
             badges.append('<Badge variant="success">核心包内置</Badge>')
         if spec.produces:
@@ -186,12 +207,12 @@ def plugin_section(kind: str) -> str:
 
 
 def metric_index() -> str:
+    ids = sorted(spec.id for spec in registry.list(kind="metric"))
     sections = [
-        "\n## 评分指标（36 项）",
+        f"\n## 评分指标（{len(ids)} 项）",
         "按业务领域展开内置指标 ID。点击任一指标即可跳转到[内置指标速查](/evaluate/reference/metrics)查看输入字段、构造参数、模型请求次数与调用示例。",
         "<Accordion>",
     ]
-    ids = sorted(spec.id for spec in registry.list(kind="metric"))
     for prefix, group in groupby(ids, key=lambda name: name.rsplit(".", 1)[0]):
         links = [
             f"- [`{name}`](/evaluate/reference/metrics#{name.replace('.', '')})"
@@ -212,7 +233,7 @@ if __name__ == "__main__":
     if LEGACY_TARGET.exists():
         LEGACY_TARGET.unlink()
     TARGET.write_text(
-        HEAD
+        HEAD_TEMPLATE.format(total_count=len(registry.list()))
         + "".join(plugin_section(kind) for kind in SECTIONS)
         + metric_index()
         + TAIL,

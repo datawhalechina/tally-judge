@@ -132,6 +132,7 @@ export default defineConfig({
               label: "框架与平台接入",
               items: [
                 "/plugins/dify",
+                "/plugins/ragflow-fastgpt",
                 "/plugins/langchain",
                 "/plugins/deepagents",
               ],

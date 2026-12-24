@@ -138,6 +138,34 @@ def compare_runs(left: RunResult, right: RunResult) -> RunComparison:
     return _compare(left, right, None, None)
 
 
+def _offline_controls_change(
+    left: RunResult,
+    right: RunResult,
+    lrow: RowResult,
+    rrow: RowResult,
+    outputs: frozenset[str],
+    controls: Control | None,
+) -> tuple[str, ...]:
+    if left.inputs is None or right.inputs is None:
+        return ("control_input_unverified",)
+    allowed = {
+        col for col in outputs if not (controls is not None and controls(col, col))
+    }
+    raw_left = left.inputs[lrow.input_index]
+    raw_right = right.inputs[rrow.input_index]
+    linput = (
+        {k: v for k, v in raw_left.items() if k not in allowed}
+        if lrow.task is None
+        else raw_left
+    )
+    rinput = (
+        {k: v for k, v in raw_right.items() if k not in allowed}
+        if rrow.task is None
+        else raw_right
+    )
+    return () if _same(linput, rinput) else ("input_changed",)
+
+
 def _compare(
     left: RunResult,
     right: RunResult,
@@ -178,12 +206,18 @@ def _compare(
     for case_id in dict.fromkeys((*before, *after)):
         lrow, lhash = before.get(case_id, (None, None))
         rrow, rhash = after.get(case_id, (None, None))
+        has_task = bool(lrow and rrow and (lrow.task or rrow.task))
         if lrow is None:
             changes = ("row_missing_left",)
         elif rrow is None:
             changes = ("row_missing_right",)
         elif lhash != rhash:
-            changes = ("input_changed",)
+            if outputs is not None and (lrow.task is None or rrow.task is None):
+                changes = _offline_controls_change(
+                    left, right, lrow, rrow, outputs, controls
+                )
+            else:
+                changes = ("input_changed",)
         else:
             changes = ()
         metrics = {}
@@ -191,7 +225,12 @@ def _compare(
             a = lrow.metrics.get(key) if lrow else None
             b = rrow.metrics.get(key) if rrow else None
             settings = binding_changes[key]
-            if not (changes or settings) and lrow and rrow and (lrow.task or rrow.task):
+            if (
+                not (changes or settings)
+                and lrow
+                and rrow
+                and (has_task or outputs is not None)
+            ):
                 change = _experiment_input_change(
                     left, right, lrow, rrow, key, outputs, controls
                 )

@@ -1,6 +1,6 @@
 ---
 title: 内置插件清单
-description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID、构造参数表与所需可选扩展。
+description: 按种类查阅随 TallyJudge 提供的全部 71 个内置插件 ID、构造参数表与所需可选扩展。
 ---
 
 从本页查阅随 TallyJudge 安装的全部内置插件 ID 与构造签名。终端中也可随时运行 `tallyjudge plugins list --format table`（或加 `--kind importer` 按种类筛选）查看当前环境已注册的内置及第三方插件。
@@ -51,11 +51,29 @@ description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID
 
 <TypeTable type={{"base_url": {"type": "str", "default": "'https://api.dify.ai/v1'"}, "api_key_env": {"type": "str", "default": "'DIFY_API_KEY'"}, "user": {"type": "str", "default": "'tallyjudge'"}, "timeout": {"type": "float", "default": "60.0"}, "include_trace": {"type": "bool", "default": "False"}, "include_content": {"type": "bool", "default": "False"}}} />
 
+### `runner.dify.workflow` <Badge variant="warning">扩展: dify</Badge> [#runnerdifyworkflow]
+
+通过 `/workflows/run` 或 `/chat-messages`（`app_mode='chatflow'`）流式运行已发布的 Dify Workflow / Chatflow 应用，自动提取输出、知识库召回切片与可选节点轨迹。
+
+<TypeTable type={{"base_url": {"type": "str", "default": "'https://api.dify.ai/v1'"}, "api_key_env": {"type": "str", "default": "'DIFY_API_KEY'"}, "app_mode": {"type": "'workflow' | 'chatflow'", "default": "'workflow'"}, "user": {"type": "str", "default": "'tallyjudge'"}, "input_field": {"type": "str", "default": "'query'"}, "output_key": {"type": "str | None", "default": "None"}, "timeout": {"type": "float", "default": "60.0"}, "include_trace": {"type": "bool", "default": "False"}, "include_content": {"type": "bool", "default": "False"}}} />
+
+### `runner.fastgpt.chat` <Badge variant="warning">扩展: fastgpt</Badge> [#runnerfastgptchat]
+
+调用已发布的 FastGPT 应用（自动开启 `detail=True`），返回模型回答及跨节点保序去重后的知识库引用切片与 ID。
+
+<TypeTable type={{"base_url": {"type": "str", "default": "'https://api.fastgpt.in'"}, "api_key_env": {"type": "str", "default": "'FASTGPT_API_KEY'"}, "app_id": {"type": "str | None", "default": "None"}, "timeout": {"type": "float", "default": "60.0"}}} />
+
 ### `runner.http.json` <Badge variant="success">核心包内置</Badge> [#runnerhttpjson]
 
 把选中的输入列以 JSON POST 给 HTTP 服务，响应 JSON 对象作为应用输出。
 
 <TypeTable type={{"input_fields": {"type": "list[str]", "default": "['user_input']"}, "url": {"type": "str", "required": true}, "headers": {"type": "dict[str, str]", "default": "{}"}, "timeout": {"type": "float", "default": "60.0"}}} />
+
+### `runner.ragflow.chat` <Badge variant="warning">扩展: ragflow</Badge> [#runnerragflowchat]
+
+调用 RAGFlow 聊天助手接口（未传 `session_id` 时自动创建隔离会话），返回模型回答、会话 ID 以及引用的知识库切片正文与 ID。
+
+<TypeTable type={{"base_url": {"type": "str", "required": true}, "chat_id": {"type": "str", "required": true}, "api_key_env": {"type": "str", "default": "'RAGFLOW_API_KEY'"}, "timeout": {"type": "float", "default": "60.0"}}} />
 
 ## 导入器
 
@@ -76,6 +94,12 @@ description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID
 ### `importer.dify.trace` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerdifytrace]
 
 把一轮 Dify Agent 对话的 SSE 流式事件字典转成 `WorkflowTrace`。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}}} />
+
+### `importer.dify.workflow` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerdifyworkflow]
+
+把一次 Dify Workflow 或 Chatflow 的节点流式事件（`node_started` / `node_finished` / `message_end`）转成 `WorkflowTrace`。
 
 <TypeTable type={{"include_content": {"type": "bool", "default": "False"}}} />
 
@@ -108,6 +132,12 @@ description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID
 把 LlamaIndex 文档对象转成带来源的 `SourceDocument`，供切片和出题使用。
 
 无需额外构造参数。
+
+### `importer.openai.messages_trace` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importeropenaimessages_trace]
+
+把 OpenAI Chat Completions `messages` 或 Responses / Agents SDK 消息项（含 `tool_calls`、`function_call` 与工具回执）转成 `WorkflowTrace`。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}, "run_id": {"type": "str | None", "default": "None"}}} />
 
 ### `importer.otlp.openinference` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerotlpopeninference]
 
@@ -223,7 +253,7 @@ description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID
 
 <TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "max_candidates": {"type": "int", "default": "6"}, "max_requests": {"type": "int", "default": "100"}, "seed": {"type": "int", "default": "0"}}} />
 
-## 评分指标（36 项）
+## 评分指标（37 项）
 
 按业务领域展开内置指标 ID。点击任一指标即可跳转到[内置指标速查](/evaluate/reference/metrics)查看输入字段、构造参数、模型请求次数与调用示例。
 
@@ -245,8 +275,9 @@ description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID
 
   </AccordionItem>
 
-  <AccordionItem title="`metric.data`（1 项）">
+  <AccordionItem title="`metric.data`（2 项）">
 
+    - [`metric.data.json_schema`](/evaluate/reference/metrics#metricdatajson_schema)
     - [`metric.data.table_comparison`](/evaluate/reference/metrics#metricdatatable_comparison)
 
   </AccordionItem>

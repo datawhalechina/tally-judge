@@ -406,3 +406,80 @@ def test_pair_mean_preserves_large_finite_deltas():
     ]
     paired = compare_experiments(left, right).metrics[magnitude.spec.id]
     assert paired.wins == 2 and paired.mean_delta == 1e308
+
+
+def test_offline_evaluator_runs_pair_when_controls_match(tmp_path):
+    metric = create_metric("metric.text.exact_match")
+    key = metric.spec.id
+    v1 = Dataset.from_records(
+        [
+            {"case_id": "a", "user_input": "days?", "response": "7", "reference": "14"},
+            {
+                "case_id": "b",
+                "user_input": "when?",
+                "response": "Monday",
+                "reference": "Monday",
+            },
+        ]
+    )
+    v2 = Dataset.from_records(
+        [
+            {
+                "case_id": "a",
+                "user_input": "days?",
+                "response": "14",
+                "reference": "14",
+            },
+            {
+                "case_id": "b",
+                "user_input": "when?",
+                "response": "Monday",
+                "reference": "Monday",
+            },
+        ]
+    )
+    store = create_storage_backend("storage.local.jsonl", root=tmp_path)
+    left = Evaluator([metric], backend=store).run(v1)
+    right = Evaluator([metric], backend=store).run(v2)
+
+    paired = compare_experiments(
+        store.load_run(left.run_id), store.load_run(right.run_id)
+    )
+    stats = paired.metrics[key]
+    assert (stats.paired, stats.wins, stats.ties, stats.losses, stats.mean_delta) == (
+        2,
+        1,
+        1,
+        0,
+        0.5,
+    )
+    assert paired.rows[0].metrics[key].delta == 1.0
+
+    # Tampering with reference in an offline dataset is rejected
+    tampered_ds = Dataset.from_records(
+        [
+            {
+                "case_id": "a",
+                "user_input": "days?",
+                "response": "30",
+                "reference": "30",
+            },
+            {
+                "case_id": "b",
+                "user_input": "when?",
+                "response": "Monday",
+                "reference": "Monday",
+            },
+        ]
+    )
+    tampered = Evaluator([metric]).run(tampered_ds)
+    tampered_report = compare_experiments(left, tampered)
+    assert tampered_report.rows[0].changes == ("input_changed",)
+    assert tampered_report.rows[0].metrics[key].delta is None
+    assert tampered_report.metrics[key].paired == 1
+
+    # Redacted offline archives (--no-inputs) cannot verify controls when row hashes differ
+    redacted_left = Evaluator([metric], backend=store, include_inputs=False).run(v1)
+    unverified = compare_experiments(store.load_run(redacted_left.run_id), right)
+    assert unverified.rows[0].changes == ("control_input_unverified",)
+    assert unverified.rows[1].metrics[key].delta == 0.0

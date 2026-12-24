@@ -74,6 +74,13 @@ BUILTINS = (
         produces="trace",
     ),
     PluginSpec(
+        "importer.dify.workflow",
+        "importer",
+        1,
+        "tallyjudge.plugins.agents.dify_workflow_trace:DifyWorkflowTraceImporter",
+        produces="trace",
+    ),
+    PluginSpec(
         "importer.inspect.log",
         "importer",
         1,
@@ -107,6 +114,13 @@ BUILTINS = (
         1,
         "tallyjudge.plugins.adapters.documents:LlamaIndexDocuments",
         produces="documents",
+    ),
+    PluginSpec(
+        "importer.openai.messages_trace",
+        "importer",
+        1,
+        "tallyjudge.plugins.adapters.openai_messages:OpenAIMessagesTraceImporter",
+        produces="trace",
     ),
     PluginSpec(
         "importer.otlp.openinference",
@@ -156,6 +170,12 @@ BUILTINS = (
         1,
         "tallyjudge.plugins.metrics.custom.rubric:RubricWithoutReferenceMetric",
         dependencies={"llm": "language_model"},
+    ),
+    PluginSpec(
+        "metric.data.json_schema",
+        "metric",
+        1,
+        "tallyjudge.plugins.metrics.data.json_schema:JsonSchemaMetric",
     ),
     PluginSpec(
         "metric.data.table_comparison",
@@ -406,7 +426,31 @@ BUILTINS = (
         install_extra="dify",
     ),
     PluginSpec(
+        "runner.dify.workflow",
+        "runner",
+        1,
+        "tallyjudge.plugins.agents.dify_workflow:DifyWorkflowRunner",
+        required_distributions=("httpx",),
+        install_extra="dify",
+    ),
+    PluginSpec(
+        "runner.fastgpt.chat",
+        "runner",
+        1,
+        "tallyjudge.plugins.agents.fastgpt:FastgptChatRunner",
+        required_distributions=("httpx",),
+        install_extra="fastgpt",
+    ),
+    PluginSpec(
         "runner.http.json", "runner", 1, "tallyjudge.plugins.runners.http:HttpRunner"
+    ),
+    PluginSpec(
+        "runner.ragflow.chat",
+        "runner",
+        1,
+        "tallyjudge.plugins.agents.ragflow:RagflowChatRunner",
+        required_distributions=("httpx",),
+        install_extra="ragflow",
     ),
     PluginSpec(
         "storage.local.jsonl",
