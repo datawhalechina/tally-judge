@@ -114,7 +114,7 @@ class FaithfulnessMetric(ModelJudge):
 
     def __init__(self, llm: LanguageModel, revision: str = "2"):
         super().__init__(llm)
-        config = FaithfulnessConfig.model_validate({"revision": revision})
+        config = FaithfulnessConfig(revision=revision)  # type: ignore[arg-type]
         self.spec = self.spec_from_config(revision=config.revision)
 
     def config_snapshot(self) -> dict[str, Any]:

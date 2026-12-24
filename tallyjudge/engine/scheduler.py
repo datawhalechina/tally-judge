@@ -202,7 +202,7 @@ async def run_tasks(
 ) -> RunResult:
     metadata = {binding.key: binding.snapshot() for binding in bindings}
     records = dataset.records
-    manifest = dataset.manifest_of(records)
+    manifest = dataset.manifest
     result = RunResult(
         str(uuid4()),
         manifest,

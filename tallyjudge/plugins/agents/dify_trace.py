@@ -149,7 +149,7 @@ class DifyTraceImporter:
     Config = DifyTraceConfig
 
     def __init__(self, include_content: bool = False):
-        self.include_content = self.Config(
+        self.include_content = DifyTraceConfig(
             include_content=include_content
         ).include_content
 

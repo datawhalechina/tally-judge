@@ -87,26 +87,30 @@ def _list_saved_runs(root: Path) -> list[dict[str, Any]]:
             first_line = stream.readline()
         if not first_line.strip():
             continue
-        header = json.loads(first_line)
-        suite_info = (header.get("metadata") or {}).get("suite")
-        suite_label = (
-            f"{suite_info['id']}@{suite_info['revision']}"
-            if isinstance(suite_info, dict)
-            and "id" in suite_info
-            and "revision" in suite_info
-            else None
-        )
-        entries.append(
-            {
-                "run_id": header["run_id"],
-                "run_status": header["run_status"],
-                "stop_reason": header.get("stop_reason"),
-                "row_count": header.get("row_count", 0),
-                "includes_inputs": bool(header.get("includes_inputs", False)),
-                "suite": suite_label,
-                "metrics": list((header.get("metrics") or {}).keys()),
-            }
-        )
+        try:
+            header = json.loads(first_line)
+            metadata = header.get("metadata")
+            suite_info = metadata.get("suite") if isinstance(metadata, dict) else None
+            suite_label = (
+                f"{suite_info['id']}@{suite_info['revision']}"
+                if isinstance(suite_info, dict)
+                and "id" in suite_info
+                and "revision" in suite_info
+                else None
+            )
+            entries.append(
+                {
+                    "run_id": header["run_id"],
+                    "run_status": header["run_status"],
+                    "stop_reason": header["stop_reason"],
+                    "row_count": header["row_count"],
+                    "includes_inputs": header["includes_inputs"],
+                    "suite": suite_label,
+                    "metrics": list(header["metrics"]),
+                }
+            )
+        except (TypeError, KeyError, ValueError) as exc:
+            raise ValueError(f"Invalid run file {path}: {exc}") from exc
     return entries
 
 

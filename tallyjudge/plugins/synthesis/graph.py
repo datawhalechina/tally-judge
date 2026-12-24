@@ -177,7 +177,7 @@ class EvidenceGraph:
             metadata = nodes[parent]["properties"].get("document_metadata", {})
             chunks.append(
                 {
-                    **{k: deepcopy(v) for k, v in props.items() if k != "page_content"},
+                    **{k: v for k, v in props.items() if k != "page_content"},
                     "node_type": node["type"],
                     "chunk_id": key,
                     "document_id": str(metadata.get("source") or parent),

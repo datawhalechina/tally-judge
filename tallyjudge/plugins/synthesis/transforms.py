@@ -113,8 +113,6 @@ async def _summary_links(
     *,
     batch_size: int = 1,
 ) -> tuple[list[EvidenceRelation], UsageSummary]:
-    if type(batch_size) is not int or batch_size < 1:
-        raise ValueError("embedding_batch_size must be a positive integer")
     embeddings = gated(embeddings)
     vectors: dict[str, list[float]] = {}
     embedding_usage = UsageSummary()

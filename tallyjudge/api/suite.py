@@ -179,39 +179,20 @@ class Suite:
                 )
                 for key, entry in self.config.metrics.items()
             ]
-            task = self.config.task
-            runner = (
-                None
-                if task is None
-                else registry.create_for_kind(
-                    "runner", task.plugin, **await settings(task)
+
+            async def optional_plugin(
+                kind: str, entry: _Plugin | None, override: Any = None
+            ) -> Any:
+                if override is not None or entry is None:
+                    return override
+                return registry.create_for_kind(
+                    kind, entry.plugin, **await settings(entry)
                 )
-            )
-            active_cache = (
-                cache
-                if cache is not None
-                else (
-                    None
-                    if self.config.cache is None
-                    else registry.create_for_kind(
-                        "cache",
-                        self.config.cache.plugin,
-                        **await settings(self.config.cache),
-                    )
-                )
-            )
-            active_events = (
-                event_sink
-                if event_sink is not None
-                else (
-                    None
-                    if self.config.events is None
-                    else registry.create_for_kind(
-                        "event",
-                        self.config.events.plugin,
-                        **await settings(self.config.events),
-                    )
-                )
+
+            runner = await optional_plugin("runner", self.config.task)
+            active_cache = await optional_plugin("cache", self.config.cache, cache)
+            active_events = await optional_plugin(
+                "event", self.config.events, event_sink
             )
             evaluator = Evaluator(
                 bindings,

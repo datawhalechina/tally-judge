@@ -41,9 +41,9 @@ class FinalStateMetric(MetricBase):
     async def ascore(
         self, final_state: dict[str, Any], expected_state: dict[str, Any]
     ) -> MetricResult:
-        expected = _leaves(expected_state)
         if not expected_state:
             raise UndefinedScore("no_expected_state")
+        expected = _leaves(expected_state)
         mismatched = [
             ".".join(path)
             for path, value in expected

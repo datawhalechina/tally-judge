@@ -5,20 +5,20 @@ from dataclasses import dataclass
 from typing import Any
 
 
-def encode_json(value: Any, *, sort_keys: bool = False) -> str:
-    def check(item: Any) -> None:
-        if isinstance(item, dict):
-            if any(not isinstance(key, str) for key in item):
-                raise ValueError("JSON object keys must be strings")
-            for child in item.values():
-                check(child)
-        elif isinstance(item, list):
-            for child in item:
-                check(child)
-        elif item is not None and type(item) not in (str, int, float, bool):
-            raise ValueError("Inputs and snapshots must contain only JSON values")
+def _check_json_value(item: Any) -> None:
+    if isinstance(item, dict):
+        if any(not isinstance(key, str) for key in item):
+            raise ValueError("JSON object keys must be strings")
+        for child in item.values():
+            _check_json_value(child)
+    elif isinstance(item, list):
+        for child in item:
+            _check_json_value(child)
+    elif item is not None and type(item) not in (str, int, float, bool):
+        raise ValueError("Inputs and snapshots must contain only JSON values")
 
-    check(value)
+
+def _dumps_checked(value: Any, *, sort_keys: bool = False) -> str:
     return json.dumps(
         value,
         ensure_ascii=False,
@@ -26,6 +26,11 @@ def encode_json(value: Any, *, sort_keys: bool = False) -> str:
         separators=(",", ":"),
         allow_nan=False,
     )
+
+
+def encode_json(value: Any, *, sort_keys: bool = False) -> str:
+    _check_json_value(value)
+    return _dumps_checked(value, sort_keys=sort_keys)
 
 
 def canonical_json(value: Any) -> str:
@@ -54,6 +59,7 @@ class Dataset:
 
     _records: tuple[str, ...]
     _ids: tuple[str, ...]
+    _sha256s: tuple[str, ...]
     id_source: str
 
     @classmethod
@@ -63,6 +69,7 @@ class Dataset:
         if not isinstance(id_field, str) or not id_field:
             raise ValueError("id_field must be a non-empty string")
         frozen = []
+        digests = []
         supplied = []
         ids = []
         for index, record in enumerate(records):
@@ -73,8 +80,11 @@ class Dataset:
             case_id = row.get(id_field, f"row-{index}")
             if type(case_id) not in (str, int):
                 raise ValueError("case_id must be a string or integer (not bool)")
+            _check_json_value(row)
             ids.append(str(case_id))
-            frozen.append(encode_json(row))
+            frozen.append(_dumps_checked(row))
+            canonical = _dumps_checked(row, sort_keys=True).encode("utf-8")
+            digests.append(hashlib.sha256(canonical).hexdigest())
         if any(supplied) and not all(supplied):
             raise ValueError("IDs must be supplied for every row or for none")
         if len(set(ids)) != len(ids):
@@ -82,6 +92,7 @@ class Dataset:
         return cls(
             tuple(frozen),
             tuple(ids),
+            tuple(digests),
             "provided" if supplied and all(supplied) else "generated",
         )
 
@@ -97,17 +108,14 @@ class Dataset:
 
     @property
     def manifest(self) -> list[dict[str, Any]]:
-        return self.manifest_of(map(json.loads, self._records))
-
-    def manifest_of(self, records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
         return [
             {
                 "case_id": case_id,
                 "input_index": index,
                 "id_source": self.id_source,
-                "sha256": canonical_sha256(record),
+                "sha256": digest,
             }
-            for index, (case_id, record) in enumerate(
-                zip(self._ids, records, strict=True)
+            for index, (case_id, digest) in enumerate(
+                zip(self._ids, self._sha256s, strict=True)
             )
         ]

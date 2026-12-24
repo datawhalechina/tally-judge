@@ -106,7 +106,7 @@ def _representative_summaries(items: list[tuple[str, list[float]]]) -> list[str]
 
 class ScenarioPlanner:
     def __init__(self, graph: EvidenceGraph, llm: LanguageModel, rng: Random):
-        self.rows = {row["chunk_id"]: row for row in graph}
+        self.rows = graph._records
         if any("node_type" not in row for row in self.rows.values()):
             raise ValueError(
                 "This graph has no node types. Use build_chunk_graph or import a Ragas graph."
@@ -120,7 +120,7 @@ class ScenarioPlanner:
         self.children: dict[str, list[str]] = defaultdict(list)
         self.overlaps = []
         self.similarities = []
-        for link in graph.relationships:
+        for link in graph._relationships:
             if link.type == "child":
                 self.children[link.source].append(link.target)
             if link.type == "entities_overlap" and link.source != link.target:

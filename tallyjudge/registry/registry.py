@@ -44,7 +44,7 @@ def _is_model(value: Any, method: str) -> bool:
     plugin_id = getattr(value, "plugin_id", None)
     return (
         isinstance(plugin_id, str)
-        and bool(plugin_id)
+        and plugin_id != ""
         and getattr(value, "usage_tracking", None) in ("per_request", "untracked")
         and callable(getattr(value, "config_snapshot", None))
         and callable(getattr(value, method, None))
@@ -193,7 +193,11 @@ class PluginRegistry:
         spec = self._specs[plugin_id]
         if spec.api_version != 1:
             raise PluginError(f"Unsupported plugin api_version; expected 1: {spec.id}")
-        if spec.kind not in self.kinds() or kind is not None and spec.kind != kind:
+        if (
+            (spec.kind not in KINDS and spec.kind not in self._kinds)
+            or kind is not None
+            and spec.kind != kind
+        ):
             raise PluginError(
                 f"Unexpected plugin kind {spec.kind!r} for {plugin_id} (requested {kind})"
             )
