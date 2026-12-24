@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" width="880" height="250" role="img" aria-label="应用评测中的字段归属边界：评分依据锁死读自题集，实际响应读自应用输出">
+  <defs>
+    <marker id="fi-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="fi-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <style>
+      .title { font: 600 13px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .sub { font: 500 11.5px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .mono { font: 500 11px "Paper Mono", ui-monospace, SFMono-Regular, Consolas, monospace; fill: #1e293b; }
+      .badge { font: 600 11px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="880" height="250" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+
+  <!-- Dataset Box -->
+  <rect x="24" y="26" width="276" height="198" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5" />
+  <rect x="38" y="38" width="166" height="22" rx="4" fill="#dcfce7" />
+  <text x="46" y="53" class="badge" fill="#15803d">评测题集 Dataset（只读控制项）</text>
+  <text x="38" y="80" class="mono">user_input · reference · rubrics</text>
+  <text x="38" y="100" class="mono">reference_*  (如 reference_context_ids)</text>
+  <text x="38" y="120" class="mono">expected_*   (如 expected_calls / state)</text>
+  <text x="38" y="140" class="mono">forbidden_*  (如 forbidden_tools)</text>
+  <text x="38" y="172" class="sub">即使被测应用回传同名字段也不会被覆盖，</text>
+  <text x="38" y="190" class="sub">防止应用篡改标准答案或期望工具导致虚高得分</text>
+
+  <!-- App / Runner Box -->
+  <rect x="336" y="26" width="244" height="198" rx="10" fill="#eef2ff" stroke="#818cf8" stroke-width="1.5" />
+  <rect x="350" y="38" width="174" height="22" rx="4" fill="#ffffff" stroke="#c7d2fe" />
+  <text x="358" y="53" class="badge" fill="#3730a3">应用输出 row.task.output</text>
+  <text x="350" y="80" class="mono">response</text>
+  <text x="350" y="100" class="mono">retrieved_contexts</text>
+  <text x="350" y="120" class="mono">retrieved_context_ids</text>
+  <text x="350" y="140" class="mono">trace · final_state · messages</text>
+  <text x="350" y="172" class="sub">由 @experiment 函数或 Runner 现场生成，</text>
+  <text x="350" y="190" class="sub">优先于样本中的旧历史输出参与本次打分</text>
+
+  <!-- Arrows -->
+  <path d="M 300 72 L 328 72" fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#fi-green)" />
+  <path d="M 300 206 L 614 206 L 614 166 L 632 166" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#fi-green)" />
+  <line x1="580" y1="115" x2="632" y2="115" stroke="#4f46e5" stroke-width="2" marker-end="url(#fi-indigo)" />
+
+  <!-- MetricBinding Box -->
+  <rect x="640" y="52" width="216" height="146" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+  <text x="656" y="78" class="title">MetricBinding 合并校验</text>
+  <text x="656" y="104" class="mono">input_map 映射 + 类型检查</text>
+  <text x="656" y="130" class="sub">控制字段 → 强制取自 Dataset</text>
+  <text x="656" y="150" class="sub">产出字段 → 优先取自 task.output</text>
+  <text x="656" y="174" class="mono" fill="#4338ca">→ 生成 ScoreResult 与指纹</text>
+</svg>

@@ -1,0 +1,327 @@
+---
+title: 内置插件清单
+description: 按种类查阅随 TallyJudge 提供的全部 65 个内置插件 ID、构造参数表与所需可选扩展。
+---
+
+从本页查阅随 TallyJudge 安装的全部内置插件 ID 与构造签名。终端中也可随时运行 `tallyjudge plugins list --format table`（或加 `--kind importer` 按种类筛选）查看当前环境已注册的内置及第三方插件。
+
+:::note[如何阅读参数表]
+在每个插件的参数表中，名称后不带 `?` 的属性为**必填参数**，带 `?` 的属性为**可选参数**（点击行可查看默认值与类型详情）。标有扩展徽章的插件需先按[安装指南](/evaluate/installation#按任务安装可选依赖)安装对应的可选依赖组。本页由 `python tools/gen_plugins_doc.py` 自动生成。
+:::
+
+## 语言模型
+
+通过 `from tallyjudge import create_language_model` 按插件 ID 创建实例。
+
+### `model.openai_compatible.chat_completions` <Badge variant="success">核心包内置</Badge> [#modelopenai_compatiblechat_completions]
+
+调用兼容 OpenAI Chat Completions 的服务，自动处理前导 `<think>` 推理块并将回复解析成指标要求的结构。
+
+<TypeTable type={{"client": {"type": "AsyncOpenAI | Client", "required": true, "description": "由调用方创建并管理生命周期的异步客户端实例。"}, "model": {"type": "str", "required": true}, "endpoint_id": {"type": "str | None", "default": "None"}, "request_timeout": {"type": "float", "default": "60.0"}, "transport_retries": {"type": "int", "default": "0"}, "retry_backoff": {"type": "float", "default": "0.5"}, "structured_output": {"type": "'json_object' | 'text'", "default": "'json_object'"}, "temperature": {"type": "float | None", "default": "None"}, "top_p": {"type": "float | None", "default": "None"}, "max_output_tokens": {"type": "int | None", "default": "None"}, "token_limit_param": {"type": "'max_tokens' | 'max_completion_tokens'", "default": "'max_tokens'"}, "structured_retries": {"type": "int", "default": "1"}}} />
+
+### `model.replay.jsonl` <Badge variant="success">核心包内置</Badge> [#modelreplayjsonl]
+
+传入 `llm` 时把每次成功的裁判结构化回答录进文件，不传时按文件离线回放，不发任何网络请求。
+
+<TypeTable type={{"llm": {"type": "LanguageModel | None", "default": "None", "description": "通过 `create_language_model` 创建的语言模型实例。"}, "path": {"type": "Path | str", "required": true}}} />
+
+## 嵌入模型
+
+通过 `from tallyjudge import create_embedding_model` 按插件 ID 创建实例。
+
+### `embedding.openai_compatible.embeddings` <Badge variant="success">核心包内置</Badge> [#embeddingopenai_compatibleembeddings]
+
+调用兼容 OpenAI Embeddings 的服务，按 `batch_size` 分批发送并按返回索引还原顺序。
+
+<TypeTable type={{"client": {"type": "AsyncOpenAI | Client", "required": true, "description": "由调用方创建并管理生命周期的异步客户端实例。"}, "model": {"type": "str", "required": true}, "endpoint_id": {"type": "str | None", "default": "None"}, "request_timeout": {"type": "float", "default": "60.0"}, "transport_retries": {"type": "int", "default": "0"}, "retry_backoff": {"type": "float", "default": "0.5"}, "batch_size": {"type": "int", "default": "256"}, "dimensions": {"type": "int | None", "default": "None"}}} />
+
+## 运行器
+
+通过 `from tallyjudge import create_runner` 按插件 ID 创建实例。
+
+### `runner.command.json` <Badge variant="success">核心包内置</Badge> [#runnercommandjson]
+
+每条样本启动一个子进程，从标准输入送入 JSON，从标准输出读回 JSON。
+
+<TypeTable type={{"input_fields": {"type": "list[str]", "default": "['user_input']"}, "command": {"type": "list[str]", "required": true}, "template": {"type": "str | None", "default": "None"}, "collect": {"type": "list[str]", "default": "[]"}}} />
+
+### `runner.dify.agent` <Badge variant="warning">扩展: dify</Badge> [#runnerdifyagent]
+
+用 `user_input` 在线调用已发布的 Dify Agent 应用，可同时返回这次运行的工具调用轨迹。
+
+<TypeTable type={{"base_url": {"type": "str", "default": "'https://api.dify.ai/v1'"}, "api_key_env": {"type": "str", "default": "'DIFY_API_KEY'"}, "user": {"type": "str", "default": "'tallyjudge'"}, "timeout": {"type": "float", "default": "60.0"}, "include_trace": {"type": "bool", "default": "False"}, "include_content": {"type": "bool", "default": "False"}}} />
+
+### `runner.http.json` <Badge variant="success">核心包内置</Badge> [#runnerhttpjson]
+
+把选中的输入列以 JSON POST 给 HTTP 服务，响应 JSON 对象作为应用输出。
+
+<TypeTable type={{"input_fields": {"type": "list[str]", "default": "['user_input']"}, "url": {"type": "str", "required": true}, "headers": {"type": "dict[str, str]", "default": "{}"}, "timeout": {"type": "float", "default": "60.0"}}} />
+
+## 导入器
+
+通过 `from tallyjudge import create_importer` 按插件 ID 创建实例。
+
+### `importer.atif.trajectory` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importeratiftrajectory]
+
+读取一份 ATIF（Agent Trajectory Interchange Format）轨迹文件，得到轨迹。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}, "run_id": {"type": "str | None", "default": "None"}}} />
+
+### `importer.deepagents.trace` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerdeepagentstrace]
+
+把 Deep Agents 的 LangChain v2 事件转成轨迹，保留主从子 Agent 委派关系。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}, "run_id": {"type": "str | None", "default": "None"}}} />
+
+### `importer.dify.trace` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerdifytrace]
+
+把一轮 Dify Agent 对话的 SSE 流式事件字典转成 `WorkflowTrace`。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}}} />
+
+### `importer.inspect.log` <Badge variant="success">核心包内置</Badge> <Badge>产出: records</Badge> [#importerinspectlog]
+
+读取 Inspect AI 的 JSON 评测日志，每个样本得到一条可交给 `Dataset.from_records` 的记录。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}}} />
+
+### `importer.jsonl.trace` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerjsonltrace]
+
+读取每行一个步骤的 JSONL 文件，转换为统一的 `WorkflowTrace`。
+
+<TypeTable type={{"run_id": {"type": "str | None", "default": "None"}}} />
+
+### `importer.langchain.documents` <Badge variant="success">核心包内置</Badge> <Badge>产出: documents</Badge> [#importerlangchaindocuments]
+
+把 LangChain 文档对象转成带来源的 `SourceDocument`，供切片和出题使用。
+
+无需额外构造参数。
+
+### `importer.langchain.trace` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerlangchaintrace]
+
+把一次运行的 LangChain / LangGraph v2 事件序列折叠成 `WorkflowTrace`。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}, "run_id": {"type": "str | None", "default": "None"}}} />
+
+### `importer.llamaindex.documents` <Badge variant="success">核心包内置</Badge> <Badge>产出: documents</Badge> [#importerllamaindexdocuments]
+
+把 LlamaIndex 文档对象转成带来源的 `SourceDocument`，供切片和出题使用。
+
+无需额外构造参数。
+
+### `importer.otlp.openinference` <Badge variant="success">核心包内置</Badge> <Badge>产出: trace</Badge> [#importerotlpopeninference]
+
+读取使用 OpenInference 属性的 OTLP JSON 导出，得到轨迹。
+
+<TypeTable type={{"include_content": {"type": "bool", "default": "False"}, "run_id": {"type": "str | None", "default": "None"}}} />
+
+## 出题器
+
+通过 `from tallyjudge import create_synthesizer` 按插件 ID 创建实例。
+
+### `synthesis.testset.mixed` <Badge variant="success">核心包内置</Badge> [#synthesistestsetmixed]
+
+在固定总题数预算内按 `multi_hop_fraction` 比例混合单段题和跨段题。
+
+<TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "seed": {"type": "int", "default": "0"}, "personas": {"type": "list[ConfiguredPersona]", "default": "[]"}, "multi_hop_fraction": {"type": "float", "default": "0.5"}}} />
+
+### `synthesis.testset.multi_hop` <Badge variant="success">核心包内置</Badge> [#synthesistestsetmulti_hop]
+
+从证据图中选两段相关联的文字，生成需要跨段推理才能回答的多跳题。
+
+<TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "seed": {"type": "int", "default": "0"}, "personas": {"type": "list[ConfiguredPersona]", "default": "[]"}}} />
+
+### `synthesis.testset.rag` <Badge variant="success">核心包内置</Badge> [#synthesistestsetrag]
+
+从证据图生成读者画像，按单跳具体题、多跳具体题和多跳抽象题三种策略分配名额。
+
+<TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "embeddings": {"type": "EmbeddingModel | None", "default": "None", "description": "通过 `create_embedding_model` 创建的嵌入模型实例。"}, "seed": {"type": "int", "default": "0"}, "personas": {"type": "list[ConfiguredPersona]", "default": "[]"}, "num_personas": {"type": "int", "default": "3"}, "llm_context": {"type": "str | None", "default": "None"}}} />
+
+### `synthesis.testset.single_hop` <Badge variant="success">核心包内置</Badge> [#synthesistestsetsingle_hop]
+
+每个切片出一道只需这一段证据就能回答的单跳题。
+
+<TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "seed": {"type": "int", "default": "0"}, "personas": {"type": "list[ConfiguredPersona]", "default": "[]"}}} />
+
+## 运行存储
+
+通过 `from tallyjudge import create_storage_backend` 按插件 ID 创建实例。
+
+### `storage.local.jsonl` <Badge variant="success">核心包内置</Badge> [#storagelocaljsonl]
+
+每次运行原子保存为 `root` 目录下的一个 `run-<run_id>.jsonl` 文件。
+
+<TypeTable type={{"root": {"type": "Path | str", "required": true}}} />
+
+### `storage.local.memory` <Badge variant="success">核心包内置</Badge> [#storagelocalmemory]
+
+只在当前 Python 进程内存中保存运行结果，进程结束后释放。
+
+无需额外构造参数。
+
+## 评分缓存
+
+通过 `from tallyjudge import create_cache_backend` 按插件 ID 创建实例。
+
+### `cache.local.sqlite` <Badge variant="success">核心包内置</Badge> [#cachelocalsqlite]
+
+把成功的评分写入本地 SQLite 文件，命名空间、输入和评分配置相同时直接复用。
+
+<TypeTable type={{"path": {"type": "Path | str", "required": true}, "namespace": {"type": "str", "default": "'default'"}}} />
+
+## 事件接收器
+
+通过 `from tallyjudge import create_event_sink` 按插件 ID 创建实例。
+
+### `event.local.jsonl` <Badge variant="success">核心包内置</Badge> [#eventlocaljsonl]
+
+把运行、步骤和模型请求事件写成每次运行一个 JSONL 文件，不含样本、提示词和回答原文。
+
+<TypeTable type={{"root": {"type": "Path | str", "required": true}}} />
+
+### `event.mlflow.tracking` <Badge variant="warning">扩展: mlflow</Badge> [#eventmlflowtracking]
+
+把运行与模型请求事件流作为制品导出到已有的 MLflow 实验。
+
+<TypeTable type={{"tracking_uri": {"type": "str", "required": true}, "experiment_id": {"type": "str", "required": true}}} />
+
+## 分析器
+
+通过 `from tallyjudge import create_analyzer` 按插件 ID 创建实例。
+
+### `analyzer.agreement.with_labels` <Badge variant="success">核心包内置</Badge> [#analyzeragreementwith_labels]
+
+将指定指标的数值分数与样本里的人工标签列比较，报告容差内一致率与平均绝对误差。
+
+<TypeTable type={{"metric": {"type": "str", "required": true}, "field": {"type": "str", "required": true}, "tolerance": {"type": "float", "default": "0.0"}}} />
+
+### `analyzer.stability.repeats` <Badge variant="success">核心包内置</Badge> [#analyzerstabilityrepeats]
+
+对同一题集的两次及以上重评运行，报告每个指标的最大分差与不稳定样本 ID。
+
+无需额外构造参数。
+
+### `analyzer.summary.by_field` <Badge variant="success">核心包内置</Badge> [#analyzersummaryby_field]
+
+按样本的指定列分组，报告各组的有效题数、覆盖率和均值（需保留输入的运行）。
+
+<TypeTable type={{"field": {"type": "str", "required": true}}} />
+
+## 提示词优化器
+
+通过 `from tallyjudge import create_optimizer` 按插件 ID 创建实例。
+
+### `optimization.prompt.dspy_mipro` <Badge variant="warning">扩展: dspy</Badge> [#optimizationpromptdspy_mipro]
+
+用 DSPy 的 MIPROv2 优化器改写业务指令，并在留出集上对比改进幅度。
+
+<TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "max_candidates": {"type": "int", "default": "6"}, "max_requests": {"type": "int", "default": "100"}, "seed": {"type": "int", "default": "0"}}} />
+
+### `optimization.prompt.genetic` <Badge variant="success">核心包内置</Badge> [#optimizationpromptgenetic]
+
+用遗传搜索改写业务指令，在训练集上按预算选优，在留出集上验收报告。
+
+<TypeTable type={{"llm": {"type": "LanguageModel", "required": true, "description": "通过 `create_language_model` 创建的语言模型实例。"}, "max_candidates": {"type": "int", "default": "6"}, "max_requests": {"type": "int", "default": "100"}, "seed": {"type": "int", "default": "0"}}} />
+
+## 评分指标（36 项）
+
+按业务领域展开内置指标 ID。点击任一指标即可跳转到[内置指标速查](/evaluate/reference/metrics)查看输入字段、构造参数、模型请求次数与调用示例。
+
+<Accordion>
+
+  <AccordionItem title="`metric.conversation`（1 项）">
+
+    - [`metric.conversation.criteria`](/evaluate/reference/metrics#metricconversationcriteria)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.custom`（5 项）">
+
+    - [`metric.custom.categorical`](/evaluate/reference/metrics#metriccustomcategorical)
+    - [`metric.custom.instance_rubric`](/evaluate/reference/metrics#metriccustominstance_rubric)
+    - [`metric.custom.numeric`](/evaluate/reference/metrics#metriccustomnumeric)
+    - [`metric.custom.rubric_with_reference`](/evaluate/reference/metrics#metriccustomrubric_with_reference)
+    - [`metric.custom.rubric_without_reference`](/evaluate/reference/metrics#metriccustomrubric_without_reference)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.data`（1 项）">
+
+    - [`metric.data.table_comparison`](/evaluate/reference/metrics#metricdatatable_comparison)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.rag`（12 项）">
+
+    - [`metric.rag.answer_accuracy`](/evaluate/reference/metrics#metricraganswer_accuracy)
+    - [`metric.rag.answer_correctness`](/evaluate/reference/metrics#metricraganswer_correctness)
+    - [`metric.rag.answer_relevance`](/evaluate/reference/metrics#metricraganswer_relevance)
+    - [`metric.rag.context_entity_recall`](/evaluate/reference/metrics#metricragcontext_entity_recall)
+    - [`metric.rag.context_precision_with_reference`](/evaluate/reference/metrics#metricragcontext_precision_with_reference)
+    - [`metric.rag.context_precision_without_reference`](/evaluate/reference/metrics#metricragcontext_precision_without_reference)
+    - [`metric.rag.context_recall`](/evaluate/reference/metrics#metricragcontext_recall)
+    - [`metric.rag.context_relevance`](/evaluate/reference/metrics#metricragcontext_relevance)
+    - [`metric.rag.factual_correctness`](/evaluate/reference/metrics#metricragfactual_correctness)
+    - [`metric.rag.faithfulness`](/evaluate/reference/metrics#metricragfaithfulness)
+    - [`metric.rag.noise_sensitivity`](/evaluate/reference/metrics#metricragnoise_sensitivity)
+    - [`metric.rag.response_groundedness`](/evaluate/reference/metrics#metricragresponse_groundedness)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.retrieval`（4 项）">
+
+    - [`metric.retrieval.id_context_precision`](/evaluate/reference/metrics#metricretrievalid_context_precision)
+    - [`metric.retrieval.id_context_recall`](/evaluate/reference/metrics#metricretrievalid_context_recall)
+    - [`metric.retrieval.text_context_precision`](/evaluate/reference/metrics#metricretrievaltext_context_precision)
+    - [`metric.retrieval.text_context_recall`](/evaluate/reference/metrics#metricretrievaltext_context_recall)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.sql`（1 项）">
+
+    - [`metric.sql.semantic_equivalence`](/evaluate/reference/metrics#metricsqlsemantic_equivalence)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.text`（4 项）">
+
+    - [`metric.text.exact_match`](/evaluate/reference/metrics#metrictextexact_match)
+    - [`metric.text.semantic_similarity`](/evaluate/reference/metrics#metrictextsemantic_similarity)
+    - [`metric.text.string_presence`](/evaluate/reference/metrics#metrictextstring_presence)
+    - [`metric.text.string_similarity`](/evaluate/reference/metrics#metrictextstring_similarity)
+
+  </AccordionItem>
+
+  <AccordionItem title="`metric.workflow`（8 项）">
+
+    - [`metric.workflow.final_state`](/evaluate/reference/metrics#metricworkflowfinal_state)
+    - [`metric.workflow.forbidden_tools`](/evaluate/reference/metrics#metricworkflowforbidden_tools)
+    - [`metric.workflow.goal_completion`](/evaluate/reference/metrics#metricworkflowgoal_completion)
+    - [`metric.workflow.step_efficiency`](/evaluate/reference/metrics#metricworkflowstep_efficiency)
+    - [`metric.workflow.tool_arguments`](/evaluate/reference/metrics#metricworkflowtool_arguments)
+    - [`metric.workflow.tool_precision`](/evaluate/reference/metrics#metricworkflowtool_precision)
+    - [`metric.workflow.tool_recall`](/evaluate/reference/metrics#metricworkflowtool_recall)
+    - [`metric.workflow.tool_sequence`](/evaluate/reference/metrics#metricworkflowtool_sequence)
+
+  </AccordionItem>
+
+</Accordion>
+
+## OpenAI 兼容适配器的参数
+
+`model.openai_compatible.chat_completions` 和 `embedding.openai_compatible.embeddings` 均接收调用方创建的 `AsyncOpenAI` 客户端，密钥与服务地址由客户端管理（需先安装 `tallyjudge[openai]`）。
+
+| 参数 | 默认值 | 作用与边界 |
+| --- | --- | --- |
+| `model` | 必填 | 服务端部署的模型名称。 |
+| `request_timeout` | `60.0` | 单次 HTTP 请求超时秒数。 |
+| `transport_retries` | `0` | 遇到限流（HTTP 429）、服务端 5xx 或瞬时网络闪断时的自动退避重试次数。每次尝试均独立计入请求用量，且**修改该参数不会使已有的 SQLite 评分缓存失效**。 |
+| `retry_backoff` | `0.5` | 传输重试的初始指数退避等待秒数（第 `k` 次重试等待 `retry_backoff * 2^(k-1)` 秒）。 |
+| `endpoint_id` | `base_url` 的 SHA-256 摘要 | 写入评分配置快照的部署标识。同一网关地址背后按请求头路由到不同模型部署时，应显式指定不同的 `endpoint_id` 以隔离缓存。 |
+| `temperature`、`top_p` | `None` | 省略时由服务端决定采样参数；两者互斥，至多设置其中一项。 |
+| `structured_output` | `"json_object"` | 请求默认携带 `response_format={"type": "json_object"}`。若兼容服务不支持 JSON 模式，改为 `"text"`。前导闭合 `<think>...</think>` 推理块会自动剥离。 |
+| `structured_retries` | `1` | 回复不是合法 JSON 或不符合 Pydantic Schema 时，追加纠正提示重新生成的次数。 |
+| `max_output_tokens` | `None` | 单次回复的输出 token 上限；省略时不随请求发送。 |
+| `token_limit_param` | `"max_tokens"` | 发送输出上限时使用的字段名；推理模型若仅接受 `max_completion_tokens` 可改为该值。 |
+| `batch_size` | `256` | 仅嵌入适配器：每次请求分批发送的文本条数。 |
+| `dimensions` | `None` | 仅嵌入适配器：要求服务返回的向量维度。 |

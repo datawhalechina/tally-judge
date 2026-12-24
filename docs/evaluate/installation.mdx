@@ -1,98 +1,127 @@
 ---
 title: 安装 TallyJudge
-description: 使用 pip 或 uv 安装 TallyJudge，按任务选择扩展并运行示例。
+sidebar:
+  label: 安装指南
+description: 在 Python 3.12+ 环境中使用 uv 或 pip 安装 TallyJudge，并按评测场景按需启用可选依赖扩展。
 ---
 
-安装 TallyJudge 需要 **Python 3.12 或更高版本**。安装和验证导入都无需评测数据或模型密钥。在自己的项目中可以用 pip 或 uv 安装；使用仓库自带的示例脚本请见[从源码运行](#从源码运行)。
+TallyJudge 需要 **Python 3.12 或更高版本**。核心包仅直接依赖 `pydantic`，安装后即可离线运行精确匹配、检索 ID 核对、Agent 工具轨迹与状态检查、自定义函数指标、Suite 套件与全部 `tallyjudge` CLI 命令，无需配置任何模型密钥。
 
-## 用 pip 从空目录开始
+## 安装核心包
 
-在准备存放示例的空目录中操作。先检查 `python --version`，确保它指向 Python 3.12+，再创建并激活虚拟环境。
+<Tabs param="installer">
+  <Tab title="uv 项目（推荐）">
+    <Steps>
+      <Step title="初始化或进入项目目录">
+        在全新的空目录中可先初始化 Python 3.12+ 项目；已有 `pyproject.toml` 的项目直接切入根目录即可：
 
-<CodeGroup>
+        ```bash
+        uv init --bare --python 3.12
+        ```
+      </Step>
+      <Step title="添加 tallyjudge 依赖">
+        ```bash
+        uv add tallyjudge
+        ```
+      </Step>
+      <Step title="验证 Python 导入与 CLI">
+        ```bash
+        uv run python -c "from tallyjudge import Dataset, Evaluator, create_metric; print('TallyJudge OK')"
+        uv run tallyjudge plugins list --format table
+        ```
+      </Step>
+    </Steps>
+  </Tab>
 
-```bash macOS / Linux
-python -m venv .venv
-source .venv/bin/activate
-```
+  <Tab title="pip 与虚拟环境">
+    <Steps>
+      <Step title="创建并激活 Python 3.12+ 虚拟环境">
+        先确认 `python --version` 为 3.12 及以上，在空目录创建独立虚拟环境：
 
-```powershell Windows PowerShell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
+        <CodeGroup>
 
-</CodeGroup>
+        ```bash macOS / Linux
+        python -m venv .venv
+        source .venv/bin/activate
+        ```
 
-激活后安装并验证：
+        ```powershell Windows PowerShell
+        python -m venv .venv
+        .\.venv\Scripts\Activate.ps1
+        ```
 
-```bash
-python -m pip install tallyjudge
-python -c "from tallyjudge import Dataset, Evaluator, create_metric; print('TallyJudge OK')"
-```
+        </CodeGroup>
+      </Step>
+      <Step title="安装并验证">
+        ```bash
+        python -m pip install tallyjudge
+        python -c "from tallyjudge import Dataset, Evaluator, create_metric; print('TallyJudge OK')"
+        tallyjudge plugins list --format table
+        ```
+      </Step>
+    </Steps>
+  </Tab>
 
-看到 `TallyJudge OK` 后，继续[第一次本地评测](/evaluate/quickstart)。
+  <Tab title="从源码运行示例">
+    需要直接运行仓库自带的 `examples/` 脚本或参与开发时，克隆源码仓库并在根目录同步环境：
 
-## 在 uv 项目中安装
+    <CodeGroup>
 
-在空目录先运行 `uv init --bare --python 3.12`。已有 uv 项目时，直接在 `pyproject.toml` 所在目录运行：
+    ```bash uv
+    git clone https://github.com/datawhalechina/tally-judge.git
+    cd tally-judge
+    uv sync --no-dev
+    uv run --no-dev examples/rag_retrieval_ids.py
+    ```
 
-```bash
-uv add tallyjudge
-uv run python -c "from tallyjudge import Dataset, Evaluator, create_metric; print('TallyJudge OK')"
-```
+    ```bash pip
+    git clone https://github.com/datawhalechina/tally-judge.git
+    cd tally-judge
+    python -m pip install .
+    python examples/rag_retrieval_ids.py
+    ```
 
-之后用 `uv run python first_eval.py` 运行[第一个示例](/evaluate/quickstart)。
+    </CodeGroup>
 
-## 从源码运行
-
-要运行仓库自带的 `examples/` 脚本，先取得源码，再从仓库根目录选择 uv 或 pip：
-
-```bash
-git clone https://github.com/datawhalechina/tally-judge.git
-cd tally-judge
-```
-
-用 uv 时运行：
-
-```bash
-uv sync --no-dev
-uv run --no-dev examples/rag_retrieval_ids.py
-```
-
-用 pip 时，在已激活的 Python 3.12+ 虚拟环境中运行：
-
-```bash
-python -m pip install .
-python examples/rag_retrieval_ids.py
-```
-
-两种方式运行的是同一个本地检索示例。第一条样本的 ID 精确率为 `0.5`，召回率为 `1.0`。从源码复跑实验时，用 `git rev-parse HEAD` 记录提交，并保留当时的依赖锁文件。
+    终端会输出两条退货样本的本地检索 ID 精确率与召回率（第一条样本精确率 `0.5`、召回率 `1.0`）。从源码复跑实验时，建议用 `git rev-parse HEAD` 记录提交哈希并保留锁文件。
+  </Tab>
+</Tabs>
 
 ## 按任务安装可选依赖
 
-| 要运行的任务 | 扩展名 | 主要依赖 |
-| --- | --- | --- |
-| 调用 OpenAI 兼容裁判或嵌入服务 | `openai` | OpenAI Python SDK |
-| 按字符串距离匹配回答或检索文本 | `text-distance` | RapidFuzz |
-| 按行或列比较 CSV 结果表 | `table-comparison` | DataComPy 和 pandas |
-| 调用已发布的 Dify Agent | `dify` | HTTPX |
+所有第三方 SDK 均隔离在对应插件内部，未调用该插件时不会导入。按你的实际评测任务选择所需扩展名：
 
-在包名后用方括号写入所需的扩展名。例如，给已有项目安装表格比较功能：
+| 扩展名 | 引入的依赖包 | 解锁的内置插件与能力 |
+| --- | --- | --- |
+| `openai` | `openai` | OpenAI 兼容裁判模型（`model.openai_compatible.chat_completions`）与嵌入模型（`embedding.openai_compatible.embeddings`） |
+| `dify` | `httpx` | 在线流式调用已发布的 Dify Agent 应用（`runner.dify.agent`）；离线日志导入器 `importer.dify.trace` 无需此扩展 |
+| `text-distance` | `rapidfuzz` | 本地字符串距离相似度与无 ID 检索文本匹配（`metric.text.string_similarity`、`metric.retrieval.text_context_*`） |
+| `table-comparison` | `datacompy`, `pandas` | 本地按行或按列比对 Text2SQL 查询结果 CSV 表（`metric.data.table_comparison`） |
+| `synthesis-graph` | `networkx`, `rapidfuzz`, `scikit-network`, `tiktoken` | 构建多跳证据图（`EvidenceGraph`）并按实体重叠或摘要相似度配对切片出题 |
+| `dspy` | `dspy[optuna]` | 基于 MIPROv2 的业务提示词自动优化器（`optimization.prompt.dspy_mipro`） |
+| `mlflow` | `mlflow-skinny` | 将运行与模型请求事件流导出至 MLflow Tracking 服务（`event.mlflow.tracking`） |
+| `langchain` | `langchain-core` | LangChain 原生文档类型辅助支持（`importer.langchain.trace` 转换事件字典无需此扩展） |
+| `llama-index` | `llama-index-core` | LlamaIndex 文档转换支持 |
+| `tiktoken` / `hf-tokenizers` | `tiktoken` / `tokenizers` | 文档切分与窗口长度计数分词器 |
+
+在包名后的方括号内填入一个或多个扩展名（以英文逗号分隔）即可组合安装：
 
 <CodeGroup>
 
-```bash pip
-python -m pip install "tallyjudge[table-comparison]"
+```bash uv
+uv add "tallyjudge[openai,text-distance,table-comparison]"
 ```
 
-```bash uv
-uv add "tallyjudge[table-comparison]"
+```bash pip
+python -m pip install "tallyjudge[openai,text-distance,table-comparison]"
+```
+
+```bash 仓库内单次运行
+uv run --extra openai examples/rag_openai_judge.py
 ```
 
 </CodeGroup>
 
-用 uv 从仓库运行带扩展的脚本时，把扩展写入同一条命令，例如 `uv run --extra openai examples/rag_openai_judge.py`。服务密钥与模型名通过终端设置，见 [RAG 评分示例](/evaluate/rag/quickstart)。
-
-其他可选扩展有 `synthesis-graph`（证据图与多跳出题）、`tiktoken` 和 `hf-tokenizers`（分词）、`langchain` 与 `llama-index`（框架接入）、`mlflow`（追踪）及 `dspy`（提示词优化）。
-
-多个扩展可以合并安装。例如，在源码根目录运行 `python -m pip install ".[openai,synthesis-graph]"` 或 `uv sync --extra openai --extra synthesis-graph`。
+:::tip[查看当前环境已就绪的插件]
+安装完成后，运行 `tallyjudge plugins list --format table` 可直接查看全部 65 个内置插件与第三方插件所需的依赖和扩展名。接着开始 **[第一次本地评测](/evaluate/quickstart)**。
+:::

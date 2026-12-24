@@ -1,0 +1,110 @@
+---
+title: 按分组、波动和人工标注分析运行
+sidebar:
+  label: 运行分析
+description: 在不重新请求大模型的前提下，按专题字段拆解覆盖率与均分、检测重跑打分波动，并校准指标与人工标注的一致率。
+---
+
+评测跑完拿到 `RunResult`（或保存在 `--store` 目录的存档）后，三个内置分析器插件可以在**零模型请求开销**下完成深度复盘。以下三段代码使用同一组自带人工标签的图书馆样本，按顺序放入 `analyze_library.py` 即可在本地离线运行。
+
+## 按专题分组 [#按专题分组]
+
+当整体均分被某类难题拉低时，用 `analyzer.summary.by_field` 按样本中的业务维度列（如 `topic`、`language`、`difficulty`）分组拆解有效题数、覆盖率与组内均分：
+
+<CodeGroup>
+
+```python Python API
+from tallyjudge import Dataset, Evaluator, create_analyzer, create_metric
+
+cases = Dataset.from_records([
+    {"case_id": "a", "topic": "开放时间", "response": "周一", "reference": "周一", "human_score": 1},
+    {"case_id": "b", "topic": "开放时间", "response": "每周一", "reference": "周一", "human_score": 1},
+    {"case_id": "c", "topic": "借阅规则", "response": "7天", "reference": "14天", "human_score": 0},
+])
+metric = create_metric("metric.text.exact_match")
+key = metric.spec.id
+evaluator = Evaluator([metric])
+run = evaluator.run(cases)
+
+by_topic = create_analyzer("analyzer.summary.by_field", field="topic")
+groups = by_topic.analyze([run])["runs"][0]["groups"]
+for topic, metrics in groups.items():
+    summary = metrics[key]
+    print(topic, summary["valid_count"], summary["coverage"], summary["mean"])
+```
+
+```bash CLI 命令
+tallyjudge runs analyze <RUN_ID> \
+  --store runs \
+  --analyzer analyzer.summary.by_field \
+  --option field=topic
+```
+
+</CodeGroup>
+
+Python 输出：
+
+```text
+开放时间 2 1.0 0.5
+借阅规则 1 1.0 0.0
+```
+
+:::note[分组与人工校准需要保留原始输入样本]
+`analyzer.summary.by_field` 和 `analyzer.agreement.with_labels` 都需要从运行结果中读取原始样本列（`topic`、`human_score`）。保存存档时请保持默认设置（不要传 `--no-inputs` 或 `include_inputs=False`）。
+:::
+
+## 检查重跑波动 [#检查重跑波动]
+
+怀疑在线裁判模型对同一份回答打分不稳定时，固定题集、实际回答与评分设置重跑两次以上，交给 `analyzer.stability.repeats` 找出摇摆样本：
+
+<CodeGroup>
+
+```python Python API
+repeat = evaluator.run(cases)
+stability = create_analyzer("analyzer.stability.repeats")
+spread = stability.analyze([run, repeat])["metrics"][key]
+print(spread["compared"], spread["max_range"], spread["unstable_cases"])
+# 3 0.0 []
+```
+
+```bash CLI 命令（传入两次或多次 RUN_ID）
+tallyjudge runs analyze <RUN_ID_1> <RUN_ID_2> \
+  --store runs \
+  --analyzer analyzer.stability.repeats
+```
+
+</CodeGroup>
+
+- 分析器仅统计每次运行都成功拿到数值分的共有 `case_id`，任何分差非零的题目都会列入 `unstable_cases`。
+- **测试真实裁判波动时请勿挂载评分缓存或离线回放模型**，否则直接复用旧结果会掩盖线上模型的采样抖动。比较两版不同应用输出请改用 **[保存与比较两次运行](/evaluate/runs/results#选择比较方式)**。
+
+## 找出评分规则与人工判断的分歧 [#找出评分规则与人工判断的分歧]
+
+正式把某项自动指标或裁判提示词设为上线门禁前，先在少量带人工打分（如 `human_score`）的黄金样本上运行 `analyzer.agreement.with_labels` 校准一致率：
+
+<CodeGroup>
+
+```python Python API
+agreement = create_analyzer(
+    "analyzer.agreement.with_labels",
+    metric=key,
+    field="human_score",
+    tolerance=0.0,
+)
+report = agreement.analyze([run])["runs"][0]
+print(report["compared"], report["agreed"], f"{report['agreement']:.1%}", report["disagreements"])
+# 3 2 66.7% ['b']
+```
+
+```bash CLI 命令
+tallyjudge runs analyze <RUN_ID> \
+  --store runs \
+  --analyzer analyzer.agreement.with_labels \
+  --option metric=metric.text.exact_match \
+  --option field=human_score \
+  --option tolerance=0.0
+```
+
+</CodeGroup>
+
+样本 `b` 回答 `"每周一"`、参考答案为 `"周一"`：人工标注认为正确（`1`），而逐字符完全匹配判了 `0.0`，立即被 `disagreements: ['b']` 揪出。评估 1～5 级五档量表且允许相差 1 档以内算一致时，可将 `tolerance` 设为 `1.0`（报告同时返回平均绝对误差 `mean_absolute_error`）。

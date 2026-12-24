@@ -1,0 +1,73 @@
+---
+title: 常见问题排查
+description: 按报错文本、状态码或运行现象快速定位环境安装、插件构造、样本字段校验、大模型请求与异步循环问题。
+---
+
+遇到导入异常或找不到命令时，先在同一个终端用下面一行命令确认当前 Python 解释器及实际加载的 `tallyjudge` 包路径：
+
+```bash
+python -c "import sys, tallyjudge; print(sys.executable); print(tallyjudge.__file__)"
+```
+
+## 1. 安装、导入与插件构造报错
+
+| 报错关键信息 | 根本原因 | 解决办法 |
+| --- | --- | --- |
+| `ImportError: cannot import name 'Suite' from 'tallyjudge'`（或 `create_runner` 等符号） | 当前解释器加载到了同名本地脚本，或环境中安装的包版本过旧 | 检查上方输出的 `__file__` 路径，重命名工作目录下的同名文件，并按 **[安装指南](/evaluate/installation)** 升级环境。 |
+| `PluginError: Unknown plugin: ...` | 插件 ID 拼写有误，或第三方插件未安装到当前解释器环境 | 运行 `tallyjudge plugins list --format table` 查看当前环境已发现的全部插件 ID，对照 **[内置插件清单](/plugins/catalog)**。 |
+| `PluginError: Missing optional distribution ...; install tallyjudge[...]` | 该插件依赖的可选扩展尚未安装 | 按报错提示直接安装对应方括号扩展，如 `uv add "tallyjudge[text-distance]"`。 |
+| `PluginError: Missing dependency 'llm' for ...` | 裁判或向量指标未注入必需的模型实例 | 创建指标时传入 `llm=judge` 或 `embeddings=embedder`（在 Suite TOML 中填写 `[models]` 下的模型名）。 |
+| `PluginError: Unknown plugin configuration fields: ...` | 传入了该插件不接受的构造参数名（所有内置插件均开启严格字段校验） | 查阅 **[内置插件清单](/plugins/catalog)** 或 **[内置指标速查](/evaluate/reference/metrics)** 的参数表（例如本地 JSONL 存储目录参数名为 `root`，SQLite 缓存文件路径参数名为 `path`）。 |
+| `No matching distribution found for tallyjudge` | 当前虚拟环境的 Python 版本低于 **3.12** | 执行 `python --version` 核实，使用 Python 3.12 或 3.13 重建虚拟环境。 |
+
+## 2. 运行显示 `completed`（退出码 `0`），但没有拿到分数
+
+调度结束状态为 `completed` 仅代表评测流程走完。请先查看 `summary[key]["coverage"]` 与 `status_counts`（或运行 `tallyjudge runs show <RUN_ID> --store runs --format table`），再对照单题状态定位：
+
+<Accordion>
+  <AccordionItem title="单题或全量样本报 validation_error（终端提示 Metric input validation failed）" defaultOpen>
+    样本缺少该指标要求的必填列，或字段类型不匹配（例如把 `retrieved_contexts` 传成了单个字符串而非 `list[str]`，或数据集中回答列叫 `answer` 而非 `response`）。
+
+    - 查看 `score.error.field`（出错参数名）与 `score.error.expected`（期望类型）。
+    - 列名不同时，在 Python 中使用 `MetricBinding(metric, input_map={"response": "answer"})`，或在 **[Suite TOML](/evaluate/runs/suites)** 中声明 `input_map`。
+    - 轨迹指标若报 `error.field == "trace"`，请对照 **[样本字段约定 · 轨迹结构](/evaluate/reference/fields#轨迹结构)** 检查是否有未声明的多余键或将 `step_id` 写成了整数。
+  </AccordionItem>
+
+  <AccordionItem title="单题状态为 undefined（无定义分数）">
+    样本通过了类型校验，但指标在该数据边界上数学无定义（例如标注的参考片段 ID 集合为空时计算检索召回率，或裁判判定所有检索片段均与答案无关时计算排序精确率）。
+
+    - 这不是程序故障。查看 `score.error.code` 获取精确原因码，在 **[内置指标速查](/evaluate/reference/metrics)** 中核对该指标的无定义条件，决定是否补充标注数据。
+  </AccordionItem>
+
+  <AccordionItem title="所有指标均为 not_started">
+    使用了 `@experiment` 或 Suite `[task]` 运行器，但前置的应用调用步骤未成功返回字典（例如抛出了异常、超时，或函数返回了 `None` 主动跳过）。
+
+    - 检查 `row.task.status` 与 `row.task.error`，状态说明见 **[结果、状态码与覆盖率](/evaluate/reference/status#应用步骤与整次运行)**。
+  </AccordionItem>
+</Accordion>
+
+## 3. 大模型裁判请求失败（`model_error` / `model_output_error`）
+
+:::tip[推理模型 `<think>` 标签支持]
+对于在正文开头输出闭合 `<think>...</think>` 思考块的大模型（如 DeepSeek-R1、Qwen3 等），`LanguageModelBase` 会自动剥离前导闭合思考块与 Markdown JSON 代码块围栏，无需手工编写清洗包装器。
+:::
+
+| 错误类别与 `code` / `exception_type` | 触发原因 | 推荐处理方式 |
+| --- | --- | --- |
+| `model_error` + `APIConnectionError` / `AuthenticationError` | 服务地址不可达、代理异常或 `OPENAI_API_KEY` 未在当前终端生效 | 核对客户端 `base_url`、网络连通性及当前会话的环境变量。 |
+| `model_error` + `RateLimitError`（HTTP 429） | 并发请求超过模型服务端配额 | 创建模型时开启 `transport_retries=3, retry_backoff=1.0`，调低 `ExecutionConfig(max_concurrency=...)`，并启用 **[SQLite 评分缓存](/evaluate/runs/cache-and-retry)** 只补跑失败题目。 |
+| `model_output_error` + `invalid_json` / `schema_validation` | 模型回复不合法或缺少 Schema 必填键，且耗尽 `structured_retries` 纠正重试后仍失败 | 调大 `structured_retries=2`；若兼容网关不支持 `response_format={"type": "json_object"}`，创建模型时设 `structured_output="text"`。 |
+| `model_output_error` + `truncated` | 模型输出达到长度上限（`finish_reason == "length"`）导致 JSON 截断 | 调大或取消 `max_output_tokens`；仅接受 `max_completion_tokens` 的推理模型需同时设 `token_limit_param="max_completion_tokens"`。 |
+| `model_output_error` + `refusal` / `empty_content` | 触发服务端安全过滤拒答，或返回了空白内容 | 检查该样本输入是否触碰平台内容策略。 |
+| `model_output_error` + `verdict_statement_mismatch` | `faithfulness` 或 `noise_sensitivity` 裁判漏判或改写了待核对陈述 | 换用指令遵循更稳的模型；若需兼容旧版按位置宽松计分，创建指标时传 `revision="1"`。 |
+
+## 4. 异步事件循环冲突或运行卡住
+
+| 现象或异常 | 原因与修复办法 |
+| --- | --- |
+| `RuntimeError: An event loop is already running; use await arun()` | 在 Jupyter Notebook、FastAPI 接口或 `async def` 函数内调用了同步入口 `.run()`。请改用 `await evaluator.arun(dataset)` / `await Suite.load(...).arun()`。 |
+| `ClientLoopError: This model's client is bound to another event loop` | `AsyncOpenAI` 客户端底层连接池绑定在首次发请求时的事件循环上；多次调用 `asyncio.run(...)` 或同步 `.run()` 会每次新建循环导致跨循环复用报错。请将客户端创建、多次 `await evaluator.arun(...)` 与关闭统一放进同一个 `async def main(): async with AsyncOpenAI() as client: ...` 中，全脚本只调用一次 `asyncio.run(main())`。 |
+| 运行长时间挂起不退出 | `ExecutionConfig.timeout` 默认不设上限。请同时配置 `ExecutionConfig(timeout=60.0)` 与底层 HTTP / 模型客户端的 `request_timeout`。 |
+| `run_status == "stopped"` 且 `stop_reason == "cleanup_timeout"` | 超时任务在 `cleanup_timeout` 宽限期内仍未退出（常见于工作线程中的同步阻塞 I/O 或吞掉了 `CancelledError` 的协程）。通过 `run.cleanup_warnings` 定位具体样本与指标，为底层阻塞请求补齐客户端超时。 |
+
+若排除了以上情况仍遇到异常，请附上最小复现代码、实际输出与 Python / TallyJudge 版本信息提交至 **[GitHub Issues](https://github.com/datawhalechina/tally-judge/issues)**。

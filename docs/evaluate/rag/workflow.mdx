@@ -1,0 +1,131 @@
+---
+title: 从知识库生成题集并评测 RAG
+sidebar:
+  label: 从知识库出题并评测
+description: 从知识库切片自动生成带参考答案与证据 ID 的题集，人工审核后接入检索和作答函数定位短板。
+---
+
+当手头只有知识库文档、尚未积累现成问答样本时，可以先从知识库切片生成**自带参考答案与参考切片 ID（`reference_context_ids`）**的题集，经人工审核固定后接入被测 RAG 系统逐题检索作答——一次性回答**“参考证据找齐了吗”**与**“生成的回答有依据吗”**。若手头已有题集，可直接跳至第二步。
+
+:::note[运行前置准备]
+本页的自动出题与忠实度评分均调用在线大模型，请先安装 `tallyjudge[openai]`，并按 **[给第一条 RAG 回答评分](/evaluate/rag/quickstart#准备裁判模型)** 导出 `OPENAI_API_KEY` 与 `JUDGE_MODEL`。
+:::
+
+## 1. 从知识库切片生成题集
+
+<Steps>
+  <Step title="准备切片并保持与线上检索索引一致的 chunk_id">
+    保存以下代码为 `prepare_returns.py`。注意 `chunk_id` 必须与你线上向量库 / 检索索引中的唯一切片标识完全一致——后续本地检索召回率按字符串 ID 精确对齐，若两侧编号体系不同会被判为漏召回：
+
+    ```python prepare_returns.py
+    import asyncio
+    import json
+    import os
+    from pathlib import Path
+
+    from openai import AsyncOpenAI
+    from tallyjudge import create_language_model, create_synthesizer
+
+    chunks = [
+        {"document_id": "returns", "chunk_id": "window", "text": "签收后七天内可申请退货。"},
+        {"document_id": "returns", "chunk_id": "refund", "text": "退款退回原支付账户。"},
+    ]
+
+
+    async def prepare() -> None:
+        async with AsyncOpenAI() as client:
+            judge = create_language_model(
+                "model.openai_compatible.chat_completions",
+                client=client,
+                model=os.environ["JUDGE_MODEL"],
+                temperature=0.0,
+            )
+            generator = create_synthesizer("synthesis.testset.single_hop", llm=judge, seed=7)
+            testset = await generator.arun(chunks, testset_size=2)
+
+        path = Path("returns-testset.jsonl")
+        with path.open("w", encoding="utf-8") as stream:
+            for record in testset.to_records():
+                print(json.dumps(record, ensure_ascii=False), file=stream)
+        print("已保存", testset.generated_count, "条样本到", path)
+        for candidate in testset.candidates:
+            if candidate.error:
+                print(candidate.chunk_id, candidate.error)
+
+
+    if __name__ == "__main__":
+        asyncio.run(prepare())
+    ```
+  </Step>
+
+  <Step title="运行脚本并人工审核生成的 JSONL 题集">
+    运行 `python prepare_returns.py` 生成 `returns-testset.jsonl`。每条成功记录包含 `case_id`、`user_input`、`reference`、`reference_contexts` 与 `reference_context_ids`。
+
+    打开文件逐题核对：可修订措辞不自然的参考答案或剔除低质量题目，**保留下来的题目请沿用原 `case_id`**，后续所有版本的检索器都复用同一份审核后的文件。
+  </Step>
+</Steps>
+
+## 2. 接入实际检索和作答 [#2-接入实际检索和作答]
+
+将下方代码保存为 `score_returns.py`，并把 `from my_rag import ask` 替换为你项目中真实的异步 RAG 入口。`ask` 仅接收用户提问字符串，返回以下三个实际运行字段：
+
+| 返回字段 | 数据来源与要求 |
+| --- | --- |
+| `retrieved_context_ids` | 检索器实际命中的切片 ID 列表（按相关性排名先后排列） |
+| `retrieved_contexts` | 与上述 ID 一一对应的切片正文字符串列表 |
+| `response` | 生成模型基于命中切片给出的最终回答字符串 |
+
+```python score_returns.py
+import asyncio
+import json
+import os
+
+from openai import AsyncOpenAI
+from tallyjudge import Dataset, create_language_model, create_metric, experiment
+
+from my_rag import ask
+
+
+@experiment
+async def answer(row: dict) -> dict:
+    return await ask(row["user_input"])
+
+
+async def score():
+    with open("returns-testset.jsonl", encoding="utf-8") as stream:
+        dataset = Dataset.from_records(json.loads(line) for line in stream if line.strip())
+
+    async with AsyncOpenAI() as client:
+        judge = create_language_model(
+            "model.openai_compatible.chat_completions",
+            client=client,
+            model=os.environ["JUDGE_MODEL"],
+            temperature=0.0,
+        )
+        run = await answer.arun(
+            dataset,
+            metrics=[
+                create_metric("metric.retrieval.id_context_recall"),
+                create_metric("metric.rag.faithfulness", llm=judge),
+                create_metric("metric.rag.answer_accuracy", llm=judge),
+            ],
+        )
+
+    for key, summary in run.summary.items():
+        print(f"{key:<36} mean={summary['mean']} coverage={summary['coverage']:.1%}")
+    return run
+
+
+if __name__ == "__main__":
+    asyncio.run(score())
+```
+
+:::tip[联合解读三项指标快速定责]
+- **`id_context_recall` 低**：检索环节漏掉了出题所用的标准切片，应优先排查切分粒度、向量模型或混合检索召回数量（`top-k`）。
+- **`id_context_recall` 高，但 `faithfulness` 低**：证据已找齐，但生成模型脱离上下文编造了无依据的说法，应收紧业务系统提示词的拒答与引用约束。
+- **`faithfulness` 高，但 `answer_accuracy` 低**：回答说的每句话都有据可查，但漏答了问题要求的另一半要点。
+:::
+
+## 3. 何时需要构建多跳证据图
+
+当单个切片已包含完整答案时，上方的 `synthesis.testset.single_hop` 成本最低、最直接；若业务问题需要跨文档串联（例如商品手册只写“适用 R2 条款”，而另一份售后制度才写“R2 条款退回原支付账户”），请使用证据图配对切片生成跨段测试题，做法见 **[从证据图生成多跳题](/evaluate/rag/synthesis)**。

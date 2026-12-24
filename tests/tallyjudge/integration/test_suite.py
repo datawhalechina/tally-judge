@@ -194,3 +194,38 @@ def test_command_line_shows_and_runs_a_suite(suite_file, tmp_path, capsys):
     saved = stored.load_run(printed["run_id"])
     assert "inputs" not in printed and saved.input_for("hours") == ROW
     assert saved.summary["grounded"]["mean"] == 0.5
+
+
+def test_suite_partial_field_overlay_and_cache_events(suite_file, tmp_path):
+    other = tmp_path / "other-judge.jsonl"
+    other.write_bytes((tmp_path / "judge.jsonl").read_bytes())
+    cache_path = tmp_path / "suite-cache.sqlite"
+    events_dir = tmp_path / "suite-events"
+
+    # Partial overlay omits `plugin` on models.judge and metrics.grounded, and only adds timeout on execution
+    overlay = tmp_path / "partial.toml"
+    overlay.write_text(
+        f"[models.judge]\npath = {json.dumps(str(other))}\n\n"
+        '[metrics.grounded]\ninput_map = { user_input = "user_input" }\n\n'
+        "[execution]\ntimeout = 30.0\n\n"
+        f'[cache]\nplugin = "cache.local.sqlite"\npath = {json.dumps(str(cache_path))}\n\n'
+        f'[events]\nplugin = "event.local.jsonl"\nroot = {json.dumps(str(events_dir))}\n',
+        encoding="utf-8",
+    )
+    loaded = Suite.load(suite_file, overlay)
+    cfg = loaded.effective_config()
+    assert cfg["models"]["judge"] == {
+        "plugin": "model.replay.jsonl",
+        "path": str(other),
+    }
+    assert cfg["metrics"]["grounded"]["plugin"] == FAITH
+    assert cfg["metrics"]["grounded"]["llm"] == "judge"
+    assert cfg["execution"] == {"max_concurrency": 2, "timeout": 30.0}
+
+    first = loaded.run()
+    assert first.rows[0].metrics["grounded"].cache_hit is False
+    assert list(events_dir.glob("events-*.jsonl"))
+
+    second = loaded.run()
+    assert second.rows[0].metrics["grounded"].cache_hit is True
+    assert second.rows[0].metrics["grounded"].value == 0.5

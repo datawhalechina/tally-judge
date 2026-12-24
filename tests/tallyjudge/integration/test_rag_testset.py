@@ -467,3 +467,20 @@ async def test_cancelled_planning_records_usage_without_starting_candidates():
         release.set()
     await asyncio.sleep(0)
     assert collector.snapshot().planning_usage.generation.in_flight_requests == 1
+
+
+@pytest.mark.asyncio
+async def test_batched_summary_embeddings_match_single_request_graph():
+    pytest.importorskip("rapidfuzz")
+    sources = identified(TEXT)
+    single_graph = await build_chunk_graph(
+        sources, llm=CorpusModel(), embeddings=Embeddings(), embedding_batch_size=1
+    )
+    batched_emb = Embeddings()
+    batched_graph = await build_chunk_graph(
+        sources, llm=CorpusModel(), embeddings=batched_emb, embedding_batch_size=8
+    )
+    assert batched_graph.embedding_usage.requests == 1
+    assert single_graph.embedding_usage.requests == 2
+    assert batched_graph.chunks == single_graph.chunks
+    assert batched_graph.relations == single_graph.relations

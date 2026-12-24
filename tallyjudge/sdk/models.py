@@ -92,12 +92,19 @@ class LanguageModelBase(ABC):
         retries_left = self.structured_retries
         while True:
             text, model = await self._acomplete(messages, records)
+            cleaned = re.sub(
+                r"^\s*<think>.*?</think>\s*",
+                "",
+                text,
+                count=1,
+                flags=re.DOTALL | re.IGNORECASE,
+            )
             fenced = re.fullmatch(
                 r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```",
-                text.strip(),
+                cleaned.strip(),
                 re.DOTALL | re.IGNORECASE,
             )
-            payload = fenced.group(1) if fenced else text
+            payload = fenced.group(1) if fenced else cleaned
             try:
                 data = response_model.model_validate_json(payload)
             except ValidationError as exc:

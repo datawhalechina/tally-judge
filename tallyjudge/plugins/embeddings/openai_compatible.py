@@ -52,7 +52,9 @@ class OpenAICompatibleEmbeddingModel:
         self._transport = ClientTransport(client, self.config, "embedding")
 
     def config_snapshot(self) -> dict[str, Any]:
-        return self.config.model_dump(mode="json")
+        return self.config.model_dump(
+            mode="json", exclude={"transport_retries", "retry_backoff"}
+        )
 
     async def aembed_texts(self, texts: Sequence[str]) -> EmbeddingResult:
         if isinstance(texts, (str, bytes)) or not all(

@@ -14,7 +14,7 @@ from tallyjudge.sdk.results import MetricResult
 
 class SqliteCacheConfig(EmptyConfig):
     path: Path | str
-    namespace: str = Field(min_length=1)
+    namespace: str = Field(default="default", min_length=1)
 
 
 class SqliteScoreCache:
@@ -23,7 +23,7 @@ class SqliteScoreCache:
 
     Config = SqliteCacheConfig
 
-    def __init__(self, *, path: str | Path, namespace: str) -> None:
+    def __init__(self, *, path: str | Path, namespace: str = "default") -> None:
         config = SqliteCacheConfig(path=path, namespace=namespace)
         self.path = Path(config.path)
         self.namespace = config.namespace

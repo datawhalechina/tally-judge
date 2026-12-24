@@ -1,0 +1,207 @@
+---
+title: 核心 Python API
+description: 查阅 Dataset、Evaluator、experiment、Suite、插件工厂及 RunResult 结果对象的完整签名与属性表。
+---
+
+以下公开符号均直接从顶层包 `tallyjudge` 导入。评估已有回答使用 `Evaluator`，先调用应用再评分使用 `experiment`，从 TOML 声明式复跑使用 `Suite`。
+
+## 数据集与指标绑定
+
+`Dataset.from_records(records, *, id_field="case_id")` 从可迭代的 JSON 字典构建不可变数据集。显式提供 ID 时，每条记录都必须包含非空字符串或非布尔整数 ID，且归一化为字符串后全局唯一；全部记录均省略该列时，自动按位置生成 `row-0`、`row-1` 等位置 ID。
+
+<CodeGroup>
+
+```python 读取 JSONL
+import json
+from tallyjudge import Dataset
+
+with open("samples.jsonl", encoding="utf-8") as stream:
+    dataset = Dataset.from_records(json.loads(line) for line in stream if line.strip())
+```
+
+```python 读取 CSV（还原列表列）
+import csv
+import json
+from tallyjudge import Dataset
+
+with open("samples.csv", encoding="utf-8", newline="") as stream:
+    rows = [
+        {**row, "retrieved_contexts": json.loads(row["retrieved_contexts"])}
+        for row in csv.DictReader(stream)
+    ]
+dataset = Dataset.from_records(rows)
+```
+
+</CodeGroup>
+
+使用 `create_metric(plugin_id, **config)` 构造指标，再按需用 `MetricBinding(metric, key=None, input_map=None)` 绑定自定义结果键或映射数据列名：
+
+<TypeTable
+  type={{
+    metric: {
+      type: "Metric",
+      required: true,
+      description: "由 create_metric 或函数指标装饰器创建的指标实例。",
+    },
+    key: {
+      type: "str | None",
+      default: "metric.spec.id",
+      description: "在 RunResult.summary 与 row.metrics 中使用的结果键，同一次运行内须唯一。",
+    },
+    input_map: {
+      type: "dict[str, str] | None",
+      default: "None",
+      description: "参数列映射字典：键为指标声明的参数名，值为样本列名（如 {'response': 'answer'}）。",
+    },
+  }}
+/>
+
+## 执行入口
+
+### `Evaluator`
+
+对已有输出的 `Dataset` 批量运行一组指标或 `MetricBinding`。同步环境调用 `evaluator.run(dataset, *, collector=None)`，已有活跃事件循环时调用 `await evaluator.arun(dataset, *, collector=None)`。
+
+<TypeTable
+  type={{
+    metrics: {
+      type: "Sequence[Metric | MetricBinding]",
+      required: true,
+      description: "本次评测要执行的指标实例或绑定序列，结果键须唯一。",
+    },
+    config: {
+      type: "ExecutionConfig | None",
+      default: "ExecutionConfig()",
+      description: "并发上限、单步超时、失败策略与取消清理时限。",
+    },
+    backend: {
+      type: "StorageBackend | None",
+      default: "None",
+      description: "指定存储后端后，运行到达终态（含中止或取消）时自动在工作线程持久化。",
+    },
+    include_inputs: {
+      type: "bool",
+      default: "True",
+      description: "持久化到 backend 时是否保存原始输入样本（False 时省略 inputs，但保留 task.output 与评分理由）。",
+    },
+    event_sink: {
+      type: "EventSink | None",
+      default: "None",
+      description: "接收运行、步骤与模型请求生命周期事件的接收器。",
+    },
+    cache: {
+      type: "ScoreCache | None",
+      default: "None",
+      description: "复用已完成有效评分的缓存后端（如 cache.local.sqlite）。",
+    },
+  }}
+/>
+
+### `ExecutionConfig`
+
+控制调度引擎的有界并发、单步计时与异常中止策略：
+
+<TypeTable
+  type={{
+    max_concurrency: {
+      type: "int",
+      default: "8",
+      description: "同时调度的应用或指标步骤数上限（正整数，同一样本的多个指标可并行占用名额）。",
+    },
+    timeout: {
+      type: "float | None",
+      default: "None",
+      description: "单个应用调用或单个指标评分步骤的独立超时秒数，默认不限时。",
+    },
+    failure_policy: {
+      type: "'record' | 'raise'",
+      default: "'record'",
+      description: "'record' 记录单步失败并继续；'raise' 在遇到 error 或 timeout 时立即抛出携带部分结果的 EvaluationAborted。",
+    },
+    cleanup_timeout: {
+      type: "float",
+      default: "5.0",
+      description: "取消或超时发生后，留给在途任务退出的最大宽限秒数；超时未退出将记入 run.cleanup_warnings。",
+    },
+  }}
+/>
+
+### `experiment` 与 `Suite`
+
+- **`experiment(function=None, *, metadata=None)`**：既可作 `@experiment` 装饰器包装同步/异步行函数，也可包裹 `create_runner(...)` 运行器。调用 `wrapped.run(dataset, *, metrics=(), collector=None, **options)`（支持与 `Evaluator` 相同的 5 个运行选项）。函数返回字典时继续评分，返回 `None` 时将该题记为 `skipped`。`user_input`、`reference`、`rubrics` 及 `reference_*` / `expected_*` / `forbidden_*` 固定取自原始 `Dataset`。
+- **`Suite.load(path, *overlays)`**：加载主 TOML 配置并按序叠加覆盖文件，`suite.effective_config()` 查看生效字典，`suite.run(*, backend=None, include_inputs=True, cache=None, event_sink=None)`（及 `await suite.arun(...)`）执行套件。字段规范见 **[Suite TOML 字段](/evaluate/reference/suite-config)**。
+
+## 插件构造工厂与函数指标装饰器
+
+全部 11 类插件工厂统一以 `(plugin_id, **config)` 签名调用，未知 ID、未知参数或缺失可选依赖均抛出 `PluginError`（`ValueError` 的子类）。内置插件参数见 **[内置插件清单](/plugins/catalog)**：
+
+| 工厂函数 | 返回类型与用途 |
+| --- | --- |
+| `create_metric` | 创建 `Metric` 评分指标实例 |
+| `create_language_model` / `create_embedding_model` | 创建 `LanguageModel` 裁判或 `EmbeddingModel` 向量模型 |
+| `create_runner` / `create_importer` | 创建 `Runner` 在线应用运行器或 `Importer` 轨迹/文档导入器 |
+| `create_storage_backend` / `create_cache_backend` / `create_event_sink` | 创建运行存储、评分缓存或事件追踪后端 |
+| `create_synthesizer` / `create_analyzer` / `create_optimizer` | 创建测试题集出题器、运行分析器或业务提示词优化器 |
+
+把带类型注解的 Python 函数直接定义为指标时，使用以下三个装饰器（定义后调用一次工厂获得指标实例，如 `metric = my_rule()`）：
+
+| 装饰器（首参 `plugin_id`） | 附加关键字参数 | 函数合法返回值 |
+| --- | --- | --- |
+| `@numeric_metric` | `revision: str`、`value_range: tuple[float \| None, float \| None] = (None, None)` | 有限 `float`（越界记为 `invalid_output`） |
+| `@categorical_metric` | `revision: str`、`labels: Sequence[str]` | `labels` 中的一个标签字符串（汇总统计 `label_counts`） |
+| `@ranking_metric` | `revision: str`、`length: int` | 长度等于 `length` 的可 JSON 序列化列表 |
+
+## 比较两次运行
+
+- **`compare_experiments(left, right, *, output_fields=("response", "retrieved_contexts", "retrieved_context_ids"))`** → `ExperimentComparison`：按显式 `case_id` 对比两版应用实验，在 `report.metrics[key]` 中给出 `PairedScores`（`paired`、`wins`、`ties`、`losses`、`mean_delta`、`left_valid`、`right_valid`、`left_coverage`、`right_coverage`）。
+- **`compare_runs(left, right)`** → `RunComparison`：对比同一批固定输入与配置下的重评差异。
+
+## `RunResult` 结果对象
+
+`Evaluator.run`、`experiment.run`、`Suite.run` 与 `backend.load_run(run_id)` 均返回 `RunResult`（支持 `to_dict`、`to_json`、`RunResult.from_dict` 与 `save`）：
+
+<TypeTable
+  type={{
+    run_id: {
+      type: "str",
+      required: true,
+      description: "本次评测运行的全局唯一标识。",
+    },
+    run_status: {
+      type: "'running' | 'completed' | 'aborted' | 'cancelled' | 'stopped'",
+      required: true,
+      description: "调度结束终态（注意 completed 仅代表调度正常走完，仍需核对 coverage）。",
+    },
+    stop_reason: {
+      type: "str | None",
+      description: "提前终止原因（如 'cleanup_timeout'、'failure_policy'、'external_cancel'）。",
+    },
+    summary: {
+      type: "dict[str, dict[str, Any]]",
+      required: true,
+      description: "按结果键汇总的 total、valid_count、coverage、mean、status_counts、usage 及可选 label_counts。",
+    },
+    rows: {
+      type: "list[RowResult]",
+      required: true,
+      description: "与输入顺序一致的逐题结果列表；可用 run.row_for(case_id) 按 ID 快速查找。",
+    },
+    metrics: {
+      type: "dict[str, dict[str, Any]]",
+      required: true,
+      description: "每个结果键绑定的指标 ID、revision、input_map 与 config_snapshot。",
+    },
+    usage: {
+      type: "ScoreUsage | None",
+      description: "整次运行汇总的生成与嵌入请求次数及已知 token 用量。",
+    },
+    metadata: {
+      type: "dict[str, Any] | None",
+      description: "实验自定义 metadata 或 Suite 写入的套件 ID、修订号与 git_commit。",
+    },
+    inputs: {
+      type: "list[dict[str, Any]] | None",
+      description: "原始样本副本；可用 run.input_for(case_id) 读取（--no-inputs 存档读回时为 None）。",
+    },
+  }}
+/>

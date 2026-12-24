@@ -22,6 +22,8 @@ class ClientConfig(BaseModel):
     model: str = Field(min_length=1)
     endpoint_id: str | None = None
     request_timeout: float = Field(default=60.0, gt=0)
+    transport_retries: int = Field(default=0, ge=0)
+    retry_backoff: float = Field(default=0.5, gt=0)
 
     def with_endpoint(self, client: Any) -> Self:
         """Identify the scoring deployment without exposing the client's URL."""
@@ -36,6 +38,15 @@ class ClientConfig(BaseModel):
         return self.model_copy(update={"endpoint_id": endpoint_id})
 
 
+def _is_retryable_transport_error(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int):
+        return status in (408, 409, 429) or status >= 500
+    if isinstance(exc, (TimeoutError, ConnectionError, OSError)):
+        return True
+    return type(exc).__name__ in ("APITimeoutError", "APIConnectionError")
+
+
 class ClientTransport:
     def __init__(self, client: Any, config: ClientConfig, kind: RequestKind):
         sync_client = getattr(sys.modules.get("openai"), "OpenAI", ())
@@ -43,6 +54,8 @@ class ClientTransport:
             raise TypeError("Pass AsyncOpenAI for asynchronous model requests")
         view = client.with_options(max_retries=0, timeout=config.request_timeout)
         self.kind: RequestKind = kind
+        self._transport_retries = config.transport_retries
+        self._retry_backoff = config.retry_backoff
         resource = view.chat.completions if kind == "generation" else view.embeddings
         self._create: Callable[..., Awaitable[Any]] = resource.create
         if not callable(self._create):
@@ -59,13 +72,23 @@ class ClientTransport:
                 "Use the same event loop for all requests made with this model and client."
             )
 
-        with record_request(self.kind, records) as record:
-            try:
-                response = await self._create(**kwargs)
-            except Exception as exc:
-                raise ModelError("Model request failed") from exc
-            record.usage = observed_usage(response)
-            return response
+        attempt = 0
+        while True:
+            with record_request(self.kind, records) as record:
+                try:
+                    response = await self._create(**kwargs)
+                except Exception as exc:
+                    if (
+                        attempt >= self._transport_retries
+                        or not _is_retryable_transport_error(exc)
+                    ):
+                        raise ModelError("Model request failed") from exc
+                    delay = self._retry_backoff * (2**attempt)
+                    attempt += 1
+                else:
+                    record.usage = observed_usage(response)
+                    return response
+            await asyncio.sleep(delay)
 
 
 def observed_usage(response: Any) -> Usage | None:

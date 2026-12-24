@@ -1,0 +1,129 @@
+---
+title: Suite TOML 字段参考
+sidebar:
+  label: Suite TOML 字段
+description: 配置评测套件的数据集、模型、指标映射、应用运行器、评分缓存、事件追踪与 Overlay 合并规则。
+---
+
+Suite 使用 UTF-8 编码的 TOML 文件声明一套可跨环境复跑的评测配置。完整的端到端上手示例见 **[用配置文件复跑评测](/evaluate/runs/suites)**。
+
+## 顶层配置块
+
+<TypeTable
+  type={{
+    id: {
+      type: "str",
+      required: true,
+      description: "非空字符串，标识这套评测套件（运行后写入 result.metadata['suite']['id']）。",
+    },
+    revision: {
+      type: "str",
+      required: true,
+      description: "非空字符串（如 '1'），由套件作者维护的配置修订号，与各指标自身的算法 revision 分别记录。",
+    },
+    dataset: {
+      type: "table",
+      required: true,
+      description: "指定样本 JSONL 文件路径与样本 ID 列名。",
+    },
+    metrics: {
+      type: "dict[str, table]",
+      required: true,
+      description: "至少声明一个指标绑定；子表名（如 [metrics.exact] 中的 exact）作为结果汇总与逐题字典的键。",
+    },
+    models: {
+      type: "dict[str, table]",
+      default: "{}",
+      description: "按名称声明语言模型或嵌入模型实例（如 [models.judge]），供指标按名称引用。",
+    },
+    task: {
+      type: "table | None",
+      default: "None",
+      description: "可选的应用运行器配置（如 runner.http.json / runner.dify.agent）；省略时直接评估样本中的已有输出。",
+    },
+    cache: {
+      type: "table | None",
+      default: "None",
+      description: "可选的评分缓存插件配置（如 plugin = 'cache.local.sqlite', path = 'scores.sqlite'）。",
+    },
+    events: {
+      type: "table | None",
+      default: "None",
+      description: "可选的事件接收器插件配置（如 plugin = 'event.local.jsonl', root = 'events'）。",
+    },
+    execution: {
+      type: "table",
+      default: "{}",
+      description: "并发上限、单步超时、失败策略与取消清理宽限配置。",
+    },
+  }}
+/>
+
+## 数据集与各插件子表字段
+
+### `[dataset]`
+
+<TypeTable
+  type={{
+    path: {
+      type: "str",
+      required: true,
+      description: "UTF-8 JSONL 样本文件路径（每行一个 JSON 对象，跳过空白行）；相对路径以主 TOML 所在目录为基准解析。",
+    },
+    id_field: {
+      type: "str",
+      default: "'case_id'",
+      description: "用作样本唯一标识的数据集列名。",
+    },
+  }}
+/>
+
+### `[metrics.<名称>]`、`[models.<名称>]`、`[task]`、`[cache]`、`[events]`
+
+每个插件表均通过 `plugin` 指定注册表 ID，其余键值与对应 `create_*` 工厂的参数完全一致（全部内置插件参数见 **[内置插件清单](/plugins/catalog)**）：
+
+| 字段位置 | 类型 | 必填 | 用途与解析规则 |
+| --- | --- | --- | --- |
+| `<任意插件表>.plugin` | `str` | 主配置必填 | 插件注册表 ID，例如 `"metric.rag.faithfulness"`、`"runner.http.json"`。 |
+| `metrics.<名称>.input_map` | `dict[str, str]` | 否（默认 `{}`） | 左键为指标声明的参数名，右值为数据集列名（如 `{ response = "answer" }`）。 |
+| `metrics.<名称>.llm` / `embeddings` | `str` | 视指标依赖而定 | 填写 `[models]` 下声明的模型名字符串，例如 `llm = "judge"`。 |
+| `models.<名称>.client` | `str` | 视适配器依赖而定 | 填写可导入的 `"模块:无参工厂"` 字符串，如 `"openai:AsyncOpenAI"`；支持异步上下文管理器的客户端会在运行结束时由 Suite 自动关闭。 |
+| 各插件其余构造参数 | 依插件定义 | 依插件定义 | 直接透传给该插件构造函数（如模型的 `model`、`temperature`、`transport_retries`，缓存的 `path`）。插件自身的文件路径参数按执行时的当前工作目录解析。 |
+
+## `[execution]` 执行控制
+
+<TypeTable
+  type={{
+    max_concurrency: {
+      type: "int",
+      default: "8",
+      description: "同时调度的应用或指标步骤数（正整数）。",
+    },
+    timeout: {
+      type: "float",
+      default: "不限时（省略该键）",
+      description: "单个步骤的超时秒数（正有限数；TOML 无 null 字面量，不限时请直接省略该键）。",
+    },
+    failure_policy: {
+      type: "'record' | 'raise'",
+      default: "'record'",
+      description: "记录单步错误继续运行，或遇 error / timeout 立即中止。",
+    },
+    cleanup_timeout: {
+      type: "float",
+      default: "5.0",
+      description: "取消或超时后等待在途任务退出的宽限秒数。",
+    },
+  }}
+/>
+
+## Overlay 覆盖文件的合并规则
+
+在 Python 中调用 `Suite.load("suite.toml", "a.toml", "b.toml")` 或在命令行运行 `tallyjudge suite show suite.toml --overlay a.toml --overlay b.toml` 时，配置按从左到右的顺序逐层合并：
+
+1. **`models` 与 `metrics` 按名称智能合并**：
+   - **同插件局部覆盖（推荐）**：当覆盖文件中的同名项**省略了 `plugin`，或声明的 `plugin` 与主配置相同**时，按字段合并（自动继承主配置未重写的 `plugin`、`client`、`llm`；指标的 `input_map` 也会按键合并）。
+   - **跨插件整项替换**：当覆盖文件中的同名项**显式指定了不同的 `plugin`**（例如把在线裁判替换为 `model.replay.jsonl`）时，整项替换为新插件配置，不保留旧插件字段。
+2. **`execution` 按字段合并**：覆盖文件中只写 `timeout = 30.0` 时，主配置中的 `max_concurrency` 等其余执行参数继续保留。
+3. **其余顶层字段（`id`、`revision`、`dataset`、`task`、`cache`、`events`）整块替换**。
+4. **校验时机**：`suite show` 仅合并并校验 Suite 顶层结构；`suite run` 执行时才会打开样本文件、实例化客户端与插件并校验各插件的严格配置模型。

@@ -1,70 +1,161 @@
 ---
-title: CLI 命令
-description: 查看本地插件、运行 JSONL 或 TOML 套件、读取结果与分析报告。
+title: CLI 命令参考
+sidebar:
+  label: CLI 命令
+description: 查看插件清单、运行 JSONL 数据集或 TOML 套件、列出历史存档、逐题比较两版运行以及执行 CI 质量门禁。
 ---
 
-在已安装 TallyJudge 的环境中运行 `tallyjudge --help`。uv 项目中在命令前加 `uv run`。
+安装 TallyJudge 后即可在终端执行 `tallyjudge --help`（在 `uv` 项目中加前缀 `uv run tallyjudge`）。所有查询、运行、对比和门禁命令默认输出带缩进的 UTF-8 JSON（方便管道与脚本解析），传入 `--format table` 可切换为对齐的终端可读表格。
 
-| 命令（均以 `tallyjudge` 开头） | 输入与输出 |
+## 命令速查表
+
+| 子命令（前缀 `tallyjudge`） | 用途与主要参数 |
 | --- | --- |
-| `metrics list` | 输出当前环境已注册的指标 ID、必需依赖，以及声明的可选依赖，格式为 JSON 数组。 |
-| `manifest PACKAGE` | 扫描可导入的 Python 包，向标准输出写插件清单的 Python 源码。 |
-| `run --input FILE --metric ID --store DIR [--no-inputs]` | 读取 UTF-8 JSONL，每个非空白行是一个样本对象。可重复指定 `--metric`。适合无需额外构造参数、输入列名已匹配的指标。 |
-| `suite show FILE [--overlay FILE]…` | 输出合并后的配置 JSON。可在读取数据、创建插件或调用服务之前核对。 |
-| `suite run FILE --store DIR [--no-inputs] [--overlay FILE]…` | 按有效配置运行，持久化结果并输出运行 JSON。样本文件中的空白行会跳过。多个覆盖文件分别使用一次 `--overlay`。 |
-| `runs show RUN_ID --store DIR` | 读取指定存档并输出 JSON。存档保留了原始样本时，输出包含 `inputs`。 |
-| `runs analyze RUN_ID [RUN_ID ...] --store DIR --analyzer ID [--option KEY=VALUE]…` | 按给定顺序将运行交给分析器，输出报告 JSON。每个选项单独写一次 `--option`，值能解析为 JSON 时保留类型，其余按字符串传入。 |
+| `metrics list [--format {json,table}]` | 列出当前环境已注册的全部评分指标 ID、必需依赖及可选依赖。 |
+| `plugins list [--kind KIND] [--format {json,table}]` | 列出已注册的全部内置与第三方插件，可按 `--kind`（如 `metric`、`runner`、`importer`、`model`、`analyzer`）筛选。 |
+| `manifest PACKAGE` | 扫描可导入的 Python 包，向标准输出生成插件清单的 Python 源码。 |
+| `run --input FILE --metric ID --store DIR [--cache FILE] [--no-inputs] [--format {json,table}]` | 读取 UTF-8 JSONL 样本文件，运行一个或多个无需构造参数的指标并保存存档。 |
+| `suite show FILE [--overlay FILE ...]` | 按顺序叠加覆盖文件，输出最终生效的 Suite 配置 JSON（不发起网络请求）。 |
+| `suite run FILE --store DIR [--overlay FILE ...] [--cache FILE] [--no-inputs] [--format {json,table}]` | 按生效的 TOML 套件运行评测并持久化到 `--store`。 |
+| `runs list --store DIR [--format {json,table}]` | 扫描存储目录的元数据头，列出已保存运行的 `run_id`、状态、样本数、套件标识与指标键。 |
+| `runs show RUN_ID --store DIR [--format {json,table}]` | 读取指定存档，输出完整运行 JSON 或包含逐题得分明细的汇总表。 |
+| `runs compare LEFT_ID RIGHT_ID --store DIR [--mode {experiment,run}] [--output-field FIELD ...] [--fail-on-regression] [--format {json,table}]` | 按 `case_id` 对比两次运行，统计胜平负与逐题分差；开启 `--fail-on-regression` 时遇到退步返回退出码 `1`。 |
+| `runs check RUN_ID --store DIR [--min-coverage FLOAT] [--min-mean KEY=FLOAT ...] [--max-mean KEY=FLOAT ...] [--max-errors INT] [--format {json,table}]` | 执行单次运行 CI 门禁，校验完成状态、覆盖率下限、指标均分上下限及错误数上限。 |
+| `runs analyze RUN_ID [RUN_ID ...] --store DIR --analyzer ID [--option KEY=VALUE ...]` | 对一次或多次已保存运行执行分析器插件（`VALUE` 为合法 JSON 字面量时自动保留类型）。 |
 
-`--store` 指定运行存储目录，相对路径以执行命令时的工作目录为准。`run` 和 `suite run` 的终端输出都省略原始样本 `inputs`。默认存档保留原始样本，随后可用 `runs show` 读回。
+## 常用命令行工作流示例
 
-两个命令都接受 `--no-inputs`，让存档省略顶层的 `inputs`。应用输出 `task.output`、评分理由 `reason` 和详情 `details` 仍会保存，可能含有原文。如果需要按样本字段分组或核对人工标签，请保留原始样本。从省略输入的存档运行 `analyzer.summary.by_field` 或 `analyzer.agreement.with_labels` 会报错。
+<Tabs sync={false}>
+  <Tab title="查询已安装插件与指标">
+    ```bash
+    # 查看全部导入器插件及所需扩展
+    tallyjudge plugins list --kind importer --format table
 
-例如，在[套件教程](/evaluate/runs/suites)的两份文件所在目录运行：
+    # 查看全部评分指标
+    tallyjudge metrics list --format table
+    ```
 
-```bash
-tallyjudge suite show suite.toml
-tallyjudge suite run suite.toml --store runs
-```
+    输出示例：
 
-将运行输出的 `run_id` 代入以下命令：
+    ```text
+    KIND      PLUGIN ID                    DEPENDENCIES  EXTRA
+    --------  ---------------------------  ------------  -----
+    importer  importer.atif.trajectory     -             -
+    importer  importer.deepagents.trace    -             -
+    importer  importer.dify.trace          -             -
+    importer  importer.inspect.log         -             -
+    importer  importer.jsonl.trace         -             -
+    importer  importer.langchain.documents -             -
+    importer  importer.langchain.trace     -             -
+    importer  importer.llamaindex.documents -            -
+    importer  importer.otlp.openinference  -             -
+    ```
+  </Tab>
 
-```bash
-tallyjudge runs show RUN_ID --store runs
-tallyjudge runs analyze RUN_ID --store runs --analyzer analyzer.summary.by_field --option field=case_id
-```
+  <Tab title="运行套件与缓存断点补跑">
+    沿用 **[Suite 套件教程](/evaluate/runs/suites)** 的配置文件，配合 `--cache` 在本地启用 SQLite 评分缓存：
 
-## 存储目录
+    ```bash
+    tallyjudge suite show suite.toml --overlay other-model.toml
+    tallyjudge suite run suite.toml --store runs --cache scores.sqlite --format table
+    ```
 
-每次运行保存为存储目录下的一个文件，文件名是 `run-<run_id>.jsonl`。没有单独的列表命令，用 `ls runs` 或 `dir runs` 就能看到已保存的 `run_id`。文件第一行是运行的元数据，其后每行一条样本。
+    随后列出存储目录中的所有历史存档并查看单题详情：
 
-## 运行输出
+    ```bash
+    tallyjudge runs list --store runs --format table
+    tallyjudge runs show <RUN_ID> --store runs --format table
+    ```
+  </Tab>
 
-`run`、`suite run` 和 `runs show` 向标准输出写一个 JSON 对象，日志写到标准错误。下面是 `run` 输出的顶层结构，省略了逐行内容。
+  <Tab title="版本对比与 CI 质量门禁">
+    ```bash
+    # 1. 检查单次运行覆盖率与均分是否达标
+    tallyjudge runs check <RUN_ID> \
+      --store runs \
+      --min-coverage 1.0 \
+      --max-errors 0 \
+      --min-mean exact=0.9 \
+      --format table
+
+    # 2. 按 case_id 对比基线与候选实验，出现任何退步即以退出码 1 失败
+    tallyjudge runs compare <BASELINE_ID> <CANDIDATE_ID> \
+      --store runs \
+      --fail-on-regression \
+      --format table
+
+    # 3. 按样本字段分组统计
+    tallyjudge runs analyze <RUN_ID> \
+      --store runs \
+      --analyzer analyzer.summary.by_field \
+      --option field=topic
+    ```
+  </Tab>
+</Tabs>
+
+## 存储格式与 `--no-inputs` 说明
+
+每次运行在 `--store` 目录下原子保存为一个 `run-<run_id>.jsonl` 文件：首行为运行级元数据头（`runs list` 仅流式读取首行，无需加载大体积样本），其后每行保存一条样本的结果快照。
+
+- **终端标准输出**：`run` 和 `suite run` 在默认 JSON 模式下向 `stdout` 输出的运行对象始终省略原始样本 `inputs`，避免大数据集刷屏；存储目录中的存档**默认完整保留 `inputs`**，可通过 `runs show` 读回。
+- **省略存档原始输入（`--no-inputs`）**：给 `run` 或 `suite run` 传入 `--no-inputs` 后，落盘存档也会省略原始样本字典（注意应用输出 `task.output`、裁判理由 `reason` 和明细 `details` 仍会保存）。省略输入的存档无法运行依赖原始样本列的 `analyzer.summary.by_field` 和 `analyzer.agreement.with_labels`。
+
+## JSON 输出结构示例
+
+在默认 `--format json` 下，`run`、`suite run` 和 `runs show` 向 `stdout` 输出完整 JSON，运行日志输出到 `stderr`：
 
 ```json
 {
   "run_id": "eed1f8db-88fc-4811-b3b4-f451374b7461",
   "run_status": "completed",
   "stop_reason": null,
-  "metrics": {"metric.text.exact_match": {"id": "metric.text.exact_match", "revision": "1", "config_snapshot": {}}},
-  "execution_config": {"max_concurrency": 8, "timeout": null, "failure_policy": "record", "cleanup_timeout": 5.0},
-  "rows": [{"case_id": "hours", "input_index": 0, "metrics": {"metric.text.exact_match": {"status": "success", "value": 1.0}}, "task": null}],
-  "summary": {"metric.text.exact_match": {"total": 2, "valid_count": 2, "coverage": 1.0, "mean": 0.5}},
+  "metrics": {
+    "metric.text.exact_match": {
+      "id": "metric.text.exact_match",
+      "revision": "1",
+      "config_snapshot": {}
+    }
+  },
+  "execution_config": {
+    "max_concurrency": 8,
+    "timeout": null,
+    "failure_policy": "record",
+    "cleanup_timeout": 5.0
+  },
+  "rows": [
+    {
+      "case_id": "hours",
+      "input_index": 0,
+      "metrics": {
+        "metric.text.exact_match": {
+          "status": "success",
+          "value": 1.0
+        }
+      },
+      "task": null
+    }
+  ],
+  "summary": {
+    "metric.text.exact_match": {
+      "total": 2,
+      "valid_count": 2,
+      "coverage": 1.0,
+      "mean": 0.5
+    }
+  },
   "usage": null
 }
 ```
 
-`metrics` 记录每个结果键对应的指标 ID、修订号和配置快照，`summary` 与 `rows` 的字段含义见[结果与状态码](/evaluate/reference/status)。
+## 退出码规范
 
-## 退出码
-
-| 退出码 | 何时出现 |
+| 退出码 | 触发条件 |
 | --- | --- |
-| `0` | `metrics list`、`manifest`、`suite show`、`runs show`、`runs analyze` 执行成功；`run`、`suite run` 的 `run_status` 为 `completed`。 |
-| `1` | `run`、`suite run` 没有走到 `completed`；文件或运行 ID 不存在；JSONL、TOML 或 Suite 配置无法解析。原因写到标准错误。 |
-| `2` | 命令行参数有误；`run` 的 `--metric` 或 `runs analyze` 的 `--analyzer` 不是已注册的插件 ID，或缺少必需的构造参数。 |
-| `130` | 运行中按下 Ctrl+C。 |
+| `0` | 查询与分析命令成功；`run` / `suite run` 的 `run_status` 为 `completed`；`runs check` 或 `runs compare --fail-on-regression` 未发现违规与退步。 |
+| `1` | `run` / `suite run` 未能以 `completed` 结束；`runs check` 未达门槛或 `runs compare --fail-on-regression` 检测到退步；输入文件、`run_id` 不存在或 JSONL/TOML 解析失败（原因写至 `stderr`）。 |
+| `2` | 命令行参数格式错误（如 `--option` 缺少 `=`、`--min-coverage` 超出 `[0, 1]`）；指定的插件 ID 未注册或缺少必需构造参数。 |
+| `130` | 运行期间收到外部中断（如按下 <kbd>Ctrl</kbd> + <kbd>C</kbd>）。 |
 
-:::warning[退出码 `0` 不代表拿到了分数]
-列名没对上时，每条样本都会记为 `validation_error`，覆盖率是 `0.0`，运行仍然是 `completed`，退出码仍然是 `0`。把命令放进 CI 时还要检查 `summary` 中每个指标的 `coverage`，做法见[在 CI 中设置回归门槛](/evaluate/runs/ci)。
+:::warning[在 CI 中务必配合 `runs check` 或 `runs compare`]
+当样本列名未对齐导致全部题目记为 `validation_error`（`coverage = 0.0`）时，`run` 与 `suite run` 的调度状态仍是 `completed`、退出码仍为 `0`。在流水线中请紧接着执行 `tallyjudge runs check --min-coverage ...`，做法见 **[在 CI 中设置回归门槛](/evaluate/runs/ci)**。
 :::

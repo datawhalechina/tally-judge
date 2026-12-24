@@ -12,6 +12,8 @@ from tallyjudge.api.evaluator import Evaluator
 from tallyjudge.engine.config import ExecutionConfig
 from tallyjudge.registry import registry
 from tallyjudge.sdk._git import git_revision
+from tallyjudge.sdk.cache import ScoreCache
+from tallyjudge.sdk.events import EventSink
 from tallyjudge.sdk.metrics import MetricBinding
 from tallyjudge.sdk.results import RunResult
 from tallyjudge.sdk.storage import StorageBackend
@@ -42,14 +44,52 @@ class SuiteConfig(BaseModel):
     dataset: _Dataset
     models: dict[str, _Plugin] = {}
     task: _Plugin | None = None
+    cache: _Plugin | None = None
+    events: _Plugin | None = None
     metrics: dict[str, _Metric] = Field(min_length=1)
     execution: dict[str, Any] = {}
+
+
+def _merge_named(
+    section: str, base: dict[str, Any], overlay: dict[str, Any]
+) -> dict[str, Any]:
+    merged = dict(base)
+    for name, entry in overlay.items():
+        previous = base.get(name)
+        if (
+            isinstance(previous, dict)
+            and isinstance(entry, dict)
+            and ("plugin" not in entry or entry["plugin"] == previous.get("plugin"))
+        ):
+            combined = {**previous, **entry}
+            if (
+                section == "metrics"
+                and isinstance(previous.get("input_map"), dict)
+                and isinstance(entry.get("input_map"), dict)
+            ):
+                combined["input_map"] = {
+                    **previous["input_map"],
+                    **entry["input_map"],
+                }
+            merged[name] = combined
+        else:
+            merged[name] = entry
+    return merged
 
 
 def _layer(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
     merged = dict(base)
     for key, value in overlay.items():
-        merged[key] = {**base.get(key, {}), **value} if key in MERGED_BY_NAME else value
+        if key in MERGED_BY_NAME and isinstance(value, dict):
+            merged[key] = _merge_named(key, base.get(key, {}), value)
+        elif (
+            key == "execution"
+            and isinstance(base.get("execution"), dict)
+            and isinstance(value, dict)
+        ):
+            merged[key] = {**base["execution"], **value}
+        else:
+            merged[key] = value
     return merged
 
 
@@ -84,7 +124,12 @@ class Suite:
         return metadata
 
     async def arun(
-        self, *, backend: StorageBackend | None = None, include_inputs: bool = True
+        self,
+        *,
+        backend: StorageBackend | None = None,
+        include_inputs: bool = True,
+        cache: ScoreCache | None = None,
+        event_sink: EventSink | None = None,
     ) -> RunResult:
         """Run the suite and record its ID and revision.
 
@@ -142,11 +187,39 @@ class Suite:
                     "runner", task.plugin, **await settings(task)
                 )
             )
+            active_cache = (
+                cache
+                if cache is not None
+                else (
+                    None
+                    if self.config.cache is None
+                    else registry.create_for_kind(
+                        "cache",
+                        self.config.cache.plugin,
+                        **await settings(self.config.cache),
+                    )
+                )
+            )
+            active_events = (
+                event_sink
+                if event_sink is not None
+                else (
+                    None
+                    if self.config.events is None
+                    else registry.create_for_kind(
+                        "event",
+                        self.config.events.plugin,
+                        **await settings(self.config.events),
+                    )
+                )
+            )
             evaluator = Evaluator(
                 bindings,
                 config=ExecutionConfig(**self.config.execution),
                 backend=backend,
                 include_inputs=include_inputs,
+                cache=active_cache,
+                event_sink=active_events,
             )
             source = self.config.dataset
             dataset = read_jsonl_dataset(
@@ -155,12 +228,23 @@ class Suite:
             return await evaluator._arun(dataset, None, runner, self._metadata())
 
     def run(
-        self, *, backend: StorageBackend | None = None, include_inputs: bool = True
+        self,
+        *,
+        backend: StorageBackend | None = None,
+        include_inputs: bool = True,
+        cache: ScoreCache | None = None,
+        event_sink: EventSink | None = None,
     ) -> RunResult:
         """Run synchronously, optionally omitting original samples from storage.
 
         Use arun inside an active event loop.
         """
         return run_sync(
-            lambda: self.arun(backend=backend, include_inputs=include_inputs), "arun"
+            lambda: self.arun(
+                backend=backend,
+                include_inputs=include_inputs,
+                cache=cache,
+                event_sink=event_sink,
+            ),
+            "arun",
         )

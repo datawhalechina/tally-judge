@@ -1,0 +1,48 @@
+---
+title: 评测指南
+description: 为 RAG、Agent、多轮对话和 Text2SQL 选择验收证据，用覆盖率、均分和逐题胜负判断应用是否真正改善。
+---
+
+TallyJudge 把**本地零成本确定性规则**与**大模型裁判**统一在同一套评测与回归流水线中。你既可以直接对已保存的系统回答或平台日志打分，也可以用同一份题集驱动两版应用现场作答，按 `case_id` 逐题核对胜平负并在 CI 中拦截退步。
+
+<Frame caption="TallyJudge 评测闭环：从知识库出题、日志导入或在线应用调用，到字段防串味评分与 CI 质量门禁">
+  ![TallyJudge 评测工作流总览](/images/evaluate/evaluate-overview.svg)
+</Frame>
+
+## 三分钟快速上手
+
+<CardGroup cols={3}>
+  <Card title="安装与可选依赖" href="/evaluate/installation" icon="download" arrow>在 Python 3.12+ 环境中用 uv 或 pip 安装核心包，按需启用 OpenAI、Dify 或文本/表格比较扩展。</Card>
+  <Card title="第一次本地评测" href="/evaluate/quickstart" icon="play" arrow>无需 API 密钥或外部服务，用三条客服样本在 Python 或 CLI 表格视图中跑通首次评分。</Card>
+  <Card title="设计评测与读懂报告" href="/evaluate/evaluation-flow" icon="compass" arrow>通过四道退货题看懂为什么必须同时检查覆盖率（coverage）、均分（mean）与逐题胜平负。</Card>
+</CardGroup>
+
+## 四大评测场景
+
+按被测系统的任务形态选择入口。同一系统可以叠加多项独立验收要求——例如既用本地规则核对检索块 ID 与工具实参，又用裁判模型检查回答陈述是否有依据。不确定选哪项时，可查阅 **[指标选型矩阵（36 项）](/evaluate/metric-selection)**。
+
+<CardGroup cols={2}>
+  <Card title="RAG 检索与问答" href="/evaluate/rag/quickstart" icon="search" arrow>拆开诊断检索漏召回与生成幻觉；只有知识库文档时，支持从切片或证据图自动生成单跳与多跳题集。</Card>
+  <Card title="Agent 工具调用与最终状态" href="/evaluate/agent" icon="bot" arrow>分别验收执行过程（工具序列、实参、步骤效率、禁用工具）与外部业务系统最终状态，支持导入 7 种主流轨迹。</Card>
+  <Card title="多轮对话" href="/evaluate/conversation" icon="messages-square" arrow>保留带角色的时间序消息上下文，让裁判依据自定义业务标准通读整段会话并给出判定理由。</Card>
+  <Card title="Text2SQL 与结果表" href="/evaluate/text2sql" icon="database" arrow>在本地按行或按列比对查询结果 CSV，或请裁判结合表结构判定两条 SQL 的查询语义是否等价。</Card>
+</CardGroup>
+
+## 按手头材料选择工作流
+
+| 手头已有什么 | 推荐起点 | 能够解决什么问题 |
+| --- | --- | --- |
+| **已有回答或运行日志**（JSONL / CSV / SSE / OTLP） | `Dataset.from_records` + `Evaluator.run`，或先用[轨迹导入器](/evaluate/agent/traces)转换 | 免去重跑应用开销，立即计算本地规则分或裁判分 |
+| **只有题目与参考答案，需调用应用** | `@experiment` 或 `runner.http.json` / `runner.dify.agent`，见[接入自己的应用](/evaluate/runs/applications) | 现场采集输出并隔离参考答案，防止被测应用覆盖标准值 |
+| **只有知识库文档或切片，尚无题集** | `create_synthesizer` 与 `EvidenceGraph`，见[从知识库生成题集](/evaluate/rag/workflow) | 生成带参考答案与 `reference_context_ids` 的评测基准集 |
+| **团队协作复跑或替换裁判模型** | `suite.toml` + `--overlay`，见[用配置文件复跑评测](/evaluate/runs/suites) | 将数据集、字段映射、模型与缓存固化为可声明式复跑的配置 |
+| **两版应用/提示词对比与上线门禁** | `tallyjudge runs compare` / `runs check` + `model.replay.jsonl`，见 [CI 回归门槛](/evaluate/runs/ci) | 无密钥回放裁判回复，精准定位哪道老题在新版中发生退步 |
+
+## 工程化与持续改进
+
+<CardGroup cols={2}>
+  <Card title="自定义业务评分规则" href="/evaluate/runs/scoring-rules" icon="sliders-horizontal" arrow>用 `@numeric_metric` / `@categorical_metric` 把 Python 函数变成指标，或配置五档业务量表。</Card>
+  <Card title="保存、对比与运行分析" href="/evaluate/runs/results" icon="git-compare" arrow>持久化运行结果，按专题字段分组统计、检测裁判重跑波动，并核对指标与人工标注的一致率。</Card>
+  <Card title="评分缓存与限流补跑" href="/evaluate/runs/cache-and-retry" icon="database-zap" arrow>结合传输层退避重试与本地 SQLite 评分缓存，跳过已成功题目，只补跑超时或限流样本。</Card>
+  <Card title="业务提示词自动优化" href="/evaluate/runs/optimization" icon="sparkles" arrow>使用遗传搜索或 DSPy MIPROv2 在训练集选优业务指令，并在隔离的留出集上验收真实提升。</Card>
+</CardGroup>

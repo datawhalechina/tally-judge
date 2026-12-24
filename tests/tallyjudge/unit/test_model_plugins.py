@@ -511,3 +511,52 @@ async def test_cancel_between_responses_preserves_known_tokens_and_queued_row(cl
     ) == ("cancelled", 2, 1, 1)
     assert counted.known_tokens == {"input_tokens": 2, "output_tokens": 1}
     assert (queued.status, queued.usage) == ("not_started", None)
+
+
+@pytest.mark.asyncio
+async def test_reasoning_think_block_stripping_and_transport_retries(client):
+    from tallyjudge import create_cache_backend
+
+    # Default namespace on cache.local.sqlite
+    default_cache = create_cache_backend("cache.local.sqlite", path=":memory:")
+    assert default_cache.namespace == "default"
+
+    # Leading closed <think>...</think> block is stripped before JSON/fence parsing
+    client.chat_reply(
+        '<think>\nChecking facts...\n</think>\n```json\n{"answer":"ok"}\n```'
+    )
+    parsed = await judge(client, structured_retries=0).agenerate(
+        PromptInput.from_text("q"), Response
+    )
+    assert parsed.data.answer == "ok"
+
+    # Transport retries recover from transient errors while recording every attempt
+    # and keeping config_snapshot identical to non-retrying models.
+    base_model = judge(client, endpoint_id="fixed")
+    retrying_model = judge(
+        client, endpoint_id="fixed", transport_retries=2, retry_backoff=0.001
+    )
+    assert retrying_model.config_snapshot() == base_model.config_snapshot()
+
+    client.responses.append(ConnectionError("transient network drop"))
+    rate_limit = Exception("rate limited")
+    rate_limit.status_code = 429  # type: ignore[attr-defined]
+    client.responses.append(rate_limit)
+    client.chat_reply(
+        '{"answer":"recovered"}', tokens=NS(prompt_tokens=5, completion_tokens=2)
+    )
+
+    out = await retrying_model.agenerate(PromptInput.from_text("q"), Response)
+    assert out.data.answer == "recovered"
+    assert out.usage.requests == 3 and out.usage.requests_without_usage == 2
+
+    # Non-retryable 401 client error fails immediately without spending retry budget
+    auth_err = Exception("unauthorized")
+    auth_err.status_code = 401  # type: ignore[attr-defined]
+    client.responses.append(auth_err)
+    calls_before = len(client.calls)
+    from tallyjudge.sdk.errors import ModelError
+
+    with pytest.raises(ModelError):
+        await retrying_model.agenerate(PromptInput.from_text("q"), Response)
+    assert len(client.calls) == calls_before + 1

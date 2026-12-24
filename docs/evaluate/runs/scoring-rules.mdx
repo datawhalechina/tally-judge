@@ -1,0 +1,101 @@
+---
+title: 自定义业务评分规则
+sidebar:
+  label: 按业务规则评分
+description: 用 Python 函数装饰器零成本核对硬性格式规则，再用五档业务量表或分类裁判评估自由文本质量。
+---
+
+通用指标难以覆盖团队特有的业务口径时，推荐采用**“确定性代码 + 自然语言量表”双轨组合**：把工单格式、禁用词、JSON 字段等明确规则写成 **Python 函数指标**（本地零成本、100% 稳定），把完整性、语气、政策合规度写成 **自定义裁判或五档量表**。同批运行两类指标即可一眼区分硬性格式违规与表达质量短板。
+
+## 1. 用装饰器把 Python 函数变成指标
+
+使用 `@numeric_metric`、`@categorical_metric` 或 `@ranking_metric` 装饰带类型注解的同步或异步函数：函数的**参数名直接对应数据集列名**（带默认值的参数为可选列），类型注解由引擎在调用前自动做严格校验。
+
+```python ticket_rule.py
+import re
+from tallyjudge import Dataset, Evaluator, numeric_metric
+
+
+@numeric_metric("metric.support.ticket_id", revision="1", value_range=(0.0, 1.0))
+def mentions_ticket(response: str, ticket_id: str) -> float:
+    return float(ticket_id in re.findall(r"TJ-[0-9]+", response))
+
+
+dataset = Dataset.from_records([
+    {"case_id": "right", "response": "已登记为 TJ-42，请保留凭证。", "ticket_id": "TJ-42"},
+    {"case_id": "wrong", "response": "已登记为 TJ-420。", "ticket_id": "TJ-42"},
+])
+metric = mentions_ticket()
+result = Evaluator([metric]).run(dataset)
+
+for row in result.rows:
+    print(row.case_id, row.metrics[metric.spec.id].value)
+# right 1.0
+# wrong 0.0
+```
+
+:::tip[修改业务规则后记得递增 `revision`]
+函数逻辑调整（如兼容新版单号前缀）后，将 `revision="1"` 升为 `"2"`，SQLite 评分缓存与运行对比工具就能自动识别口径变更，避免新旧分数混算。
+:::
+
+| 装饰器 | 适用结果形态 | 汇总统计行为 |
+| --- | --- | --- |
+| `@numeric_metric(id, *, revision, value_range=(None, None))` | 达标率、长度比、误差分等有限浮点数 | 计算有效样本算术均值 `mean` |
+| `@categorical_metric(id, *, revision, labels)` | 合规分级（如 `("完整", "部分", "缺失")`） | `mean` 为 `None`，在 `label_counts` 中统计各标签频次 |
+| `@ranking_metric(id, *, revision, length)` | 固定长度 `length` 的候选排序列表 | `mean` 为 `None`，在逐题结果中保留完整排序列表 |
+
+## 2. 用自定义裁判或五档量表评自由文本
+
+需要大模型理解语义时，无需自己拼接 JSON 解析与重试逻辑，直接选用五项内置自定义裁判插件：
+
+<Tabs sync={false}>
+  <Tab title="全局五档量表（rubric_with_reference）">
+    适合全套题集共用同一份 1～5 分验收标准（不需参考答案时改用 `metric.custom.rubric_without_reference`；每题标准不同时改用 `metric.custom.instance_rubric` 把量表放进样本 `rubrics` 列）：
+
+    ```python
+    from tallyjudge import Dataset, Evaluator, create_metric
+    from tallyjudge.sdk import LanguageModel
+
+
+    async def grade_refund_advice(judge: LanguageModel):
+        metric = create_metric(
+            "metric.custom.rubric_with_reference",
+            llm=judge,
+            rubrics={
+                "score1_description": "处理建议与退款政策相矛盾。",
+                "score2_description": "无错误承诺，但到账时限和超时查询办法均未交代。",
+                "score3_description": "准确交代到账时限或超时查询办法其中一项，另一项遗漏。",
+                "score4_description": "两项都提到且无事实错误，但时限或查询步骤不够具体。",
+                "score5_description": "准确给出三个工作日的时限，以及超时后凭工单号联系客服的办法。",
+            },
+        )
+        sample = {
+            "case_id": "refund-advice",
+            "user_input": "退款什么时候到？如果没到怎么办？",
+            "response": "会在三个工作日内到账。",
+            "reference": "三个工作日内到账。超时请凭工单号联系客服查询。",
+        }
+        run = await Evaluator([metric]).arun(Dataset.from_records([sample]))
+        score = run.row_for("refund-advice").metrics[metric.spec.id]
+        return score.value, score.reason  # 预期判为 3.0，并在 reason 中说明遗漏了超时查询办法
+    ```
+  </Tab>
+
+  <Tab title="分类投票与数值裁判（categorical / numeric）">
+    只需一句业务准则时，用 `metric.custom.categorical`（支持 `strictness=3` 多数投票平滑偶发抖动）或 `metric.custom.numeric`：
+
+    ```python
+    grade = create_metric(
+        "metric.custom.categorical",
+        llm=judge,
+        criteria="回答同时说明退货时限和凭证要求才算完整。",
+        labels=["完整", "部分", "缺失"],
+        strictness=3,
+    )
+    score = await grade.ascore_inputs({"response": "签收后七天内可申请退货。"})
+    print(score.value, score.reason)
+    ```
+  </Tab>
+</Tabs>
+
+若希望把团队沉淀的评分规则打包成独立 Python 包供多个业务仓库按插件 ID 直接复用，请继续阅读 **[编写评分指标插件](/plugins/metrics)**。

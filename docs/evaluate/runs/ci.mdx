@@ -1,0 +1,147 @@
+---
+title: 在 CI 中设置回归门槛
+sidebar:
+  label: CI 回归门槛
+description: 用原生 CLI 门禁命令拦截覆盖率跌落与逐题退步，并通过 model.replay.jsonl 在无密钥流水线中离线回放裁判回答。
+---
+
+把评测接入持续集成（CI）流水线时，**不能只检查 `tallyjudge run` 或 `suite run` 的退出码**：即便样本列名写错导致所有题目记为 `validation_error`、覆盖率跌至 `0%`，只要调度器正常跑完，运行状态仍是 `completed`、退出码仍是 `0`。
+
+可靠的 CI 回归门禁需要显式把住两道关口：**单次运行的覆盖率与均分下限（`runs check`）**，以及**相对基线版本的逐题零退步（`runs compare --fail-on-regression`）**。
+
+## 1. 用原生 CLI 命令拦截质量退步
+
+沿用 **[Suite 套件教程](/evaluate/runs/suites)** 的 `samples.jsonl` 与 `suite.toml`，无需手写解析脚本，直接用内置的 `runs check` 和 `runs compare` 执行门禁判定：
+
+<Tabs sync={false}>
+  <Tab title="检查覆盖率、均分与零报错（runs check）">
+    运行套件并拿到 `RUN_ID` 后，用 `tallyjudge runs check` 一次性核对所有指标的覆盖率下限、错误数上限及关键指标均分：
+
+    ```bash
+    # 运行评测并提取 run_id
+    RUN_ID=$(python -c "import json, subprocess; out = subprocess.check_output(['tallyjudge', 'suite', 'run', 'suite.toml', '--store', 'runs']); print(json.loads(out)['run_id'])")
+
+    # 执行门禁：要求覆盖率 100%、0 报错、exact 均分不低于 0.9（噪声等越低越好的指标用 --max-mean）
+    tallyjudge runs check "$RUN_ID" \
+      --store runs \
+      --min-coverage 1.0 \
+      --max-errors 0 \
+      --min-mean exact=0.9 \
+      --format table
+    ```
+
+    教程样本两题一对一错（均分 `0.5`），未达 `0.9` 门槛，命令以**退出码 `1`** 失败并向 `stderr` 输出具体原因：
+
+    ```text
+    run_id: 012bae8a-e2d7-4ef2-940d-d8d07ce9bcab  status: completed  gate: FAILED
+
+    - exact: mean 0.5 is below min_mean 0.9
+    ```
+  </Tab>
+
+  <Tab title="与基线逐题比对零退步（runs compare）">
+    固定总均分门槛看不出“修好一道题的同时搞坏了另一道老题”。将认可的基线实验存档保留在仓库（或 CI 缓存）中，每次 PR 运行候选版本后按 `case_id` 配对比较：
+
+    ```bash
+    tallyjudge runs compare "$BASELINE_RUN_ID" "$CANDIDATE_RUN_ID" \
+      --store runs \
+      --fail-on-regression \
+      --format table
+    ```
+
+    只要任一指标出现退步样本（`losses > 0`）或有效配对数少于基线有效样本数（`paired < left_valid`），命令立即向 `stderr` 列出退步指标并以**退出码 `1`** 拦截合并。
+  </Tab>
+
+  <Tab title="GitHub Actions 完整工作流示例">
+    将以下配置保存为 `.github/workflows/eval-gate.yml`，即可在每次 Pull Request 时自动执行离线评测门禁：
+
+    ```yaml .github/workflows/eval-gate.yml
+    name: Evaluation Gate
+    on: [pull_request]
+
+    jobs:
+      evaluate:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v4
+          - uses: astral-sh/setup-uv@v5
+          - name: Install dependencies
+            run: uv sync --locked
+          - name: Run suite and enforce quality gate
+            run: |
+              uv run tallyjudge suite run suite.toml --store runs > run.json
+              RUN_ID=$(uv run python -c "import json; print(json.load(open('run.json'))['run_id'])")
+              uv run tallyjudge runs check "$RUN_ID" \
+                --store runs \
+                --min-coverage 1.0 \
+                --max-errors 0 \
+                --min-mean exact=0.9 \
+                --format table
+    ```
+  </Tab>
+</Tabs>
+
+### 在 Python 中自定义复合门禁逻辑
+
+如果团队有更复杂的放行规则（例如“允许最多 1 道非核心题波动，但核心标签组必须 100% 通过”），可在 Python 中直接读取 `RunResult` 与 `compare_experiments`：
+
+```python check_regression.py
+import json
+import sys
+from tallyjudge import RunResult, compare_experiments
+
+
+def load(path: str) -> RunResult:
+    with open(path, "rb") as stream:
+        return RunResult.from_dict(json.load(stream))
+
+
+baseline, candidate = load(sys.argv[1]), load(sys.argv[2])
+report = compare_experiments(baseline, candidate)
+
+regressed = False
+for key, paired in report.metrics.items():
+    print(f"{key}: paired={paired.paired} wins={paired.wins} ties={paired.ties} losses={paired.losses}")
+    regressed = regressed or paired.losses > 0 or paired.paired < paired.left_valid
+
+sys.exit(1 if regressed else 0)
+```
+
+## 没有密钥时回放裁判回答
+
+CI 流水线通常不宜存放线上大模型密钥，也不希望因线上模型微小抖动导致构建偶发变红。此时可使用 `model.replay.jsonl` 在本地录制裁判模型的**原始结构化 JSON 回复**，连同题集提交到仓库供 CI 离线回放。
+
+<Frame caption="离线回放模型（录原始模型回复）与 SQLite 评分缓存（存最终得分）的职责边界">
+  ![离线回放与评分缓存对比](/images/evaluate/replay-vs-cache.svg)
+</Frame>
+
+<Steps>
+  <Step title="在本地包裹真实裁判录制回复">
+    创建 `model.replay.jsonl` 时传入 `llm=live`，每次成功的结构化回复都会追加写入 `judge.jsonl`：
+
+    ```python
+    from tallyjudge import create_language_model
+
+    live = create_language_model(
+        "model.openai_compatible.chat_completions",
+        client=client,
+        model="gpt-4.1-mini",
+        temperature=0.0,
+    )
+    judge = create_language_model("model.replay.jsonl", path="judge.jsonl", llm=live)
+    ```
+  </Step>
+  <Step title="在无密钥 CI 中切换为纯离线回放">
+    去掉 `llm` 参数（或在 `suite.toml` 中配置 `plugin = "model.replay.jsonl"` 与 `path = "judge.jsonl"`），回放器不发任何网络请求，直接按 Prompt 消息、响应 JSON Schema 与 `case_id` 顺序返回录制的结构化结果：
+
+    ```python
+    judge = create_language_model("model.replay.jsonl", path="judge.jsonl")
+    ```
+  </Step>
+</Steps>
+
+:::note[录制与回放的三条匹配边界]
+- **要求一致的 `case_id`**：录制与回放须使用相同的显式 `case_id`。未命中录制条目（例如修改了提示词或样本原文）时，该题会诚实记为 `model_error`，需为变更题目补录。
+- **支持修改纯计分公式参数**：因为录制的是模型原始结构化输出而非最终得分，调整仅影响后处理公式的参数（例如 `answer_correctness` 在 `weights=[1.0, 0.0]` 下调整 `beta`）仍可命中同一份录制并算出新分数。
+- **嵌入请求需独立处理**：`model.replay.jsonl` 负责语言模型生成请求；若指标同时依赖 `EmbeddingModel`，离线 CI 中应搭配本地嵌入实现或选用仅依赖语言模型的配置。
+:::

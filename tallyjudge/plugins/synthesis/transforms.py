@@ -110,21 +110,28 @@ async def _summary_links(
     rows: Iterable[dict[str, Any]],
     embeddings: EmbeddingModel,
     threshold: float,
+    *,
+    batch_size: int = 1,
 ) -> tuple[list[EvidenceRelation], UsageSummary]:
+    if type(batch_size) is not int or batch_size < 1:
+        raise ValueError("embedding_batch_size must be a positive integer")
     embeddings = gated(embeddings)
     vectors: dict[str, list[float]] = {}
     embedding_usage = UsageSummary()
     dimension = None
-    for row in rows:
-        batch = await embeddings.aembed_texts([row["summary"]])
-        if len(batch.vectors) != 1:
+    items = list(rows)
+    for start in range(0, len(items), batch_size):
+        group = items[start : start + batch_size]
+        batch = await embeddings.aembed_texts([row["summary"] for row in group])
+        if len(batch.vectors) != len(group):
             raise ModelOutputError("invalid_embedding")
-        vector = row["summary_embedding"] = batch.vectors[0]
-        if dimension is not None and len(vector) != dimension:
-            raise ModelOutputError("invalid_embedding")
-        dimension = len(vector)
-        if any(vector):
-            vectors[row["chunk_id"]] = unit_vector(vector)
+        for row, vector in zip(group, batch.vectors, strict=True):
+            row["summary_embedding"] = vector
+            if dimension is not None and len(vector) != dimension:
+                raise ModelOutputError("invalid_embedding")
+            dimension = len(vector)
+            if any(vector):
+                vectors[row["chunk_id"]] = unit_vector(vector)
         embedding_usage.add(batch.usage)
         embedding_usage.complete &= embeddings.usage_tracking == "per_request"
 
@@ -161,6 +168,7 @@ async def _enrich(
     extractor: _Extractors,
     embeddings: EmbeddingModel,
     threshold: float,
+    embedding_batch_size: int = 1,
 ) -> EvidenceGraph:
     parents = {edge.target: edge.source for edge in edges if edge.type == "child"}
     by_id = {row["chunk_id"]: row for row in rows}
@@ -190,6 +198,7 @@ async def _enrich(
         (row for row in summaries if row["chunk_id"] not in rejected),
         embeddings,
         threshold,
+        batch_size=embedding_batch_size,
     )
     selected = [row for row in subjects if row["chunk_id"] not in rejected]
     for row in selected:
@@ -221,7 +230,10 @@ async def build_chunk_graph(
     *,
     llm: LanguageModel,
     embeddings: EmbeddingModel,
+    embedding_batch_size: int = 1,
 ) -> EvidenceGraph:
+    if type(embedding_batch_size) is not int or embedding_batch_size < 1:
+        raise ValueError("embedding_batch_size must be a positive integer")
     source = EvidenceGraph(_chunk_records(chunks), ())
     rows = list(source._records.values())
     if len(rows) > 1:
@@ -234,6 +246,7 @@ async def build_chunk_graph(
         extractor=_Extractors(llm),
         embeddings=embeddings,
         threshold=0.7,
+        embedding_batch_size=embedding_batch_size,
     )
 
 
@@ -243,7 +256,10 @@ async def build_document_graph(
     llm: LanguageModel,
     embeddings: EmbeddingModel,
     count_tokens: Callable[[str], int] | None = None,
+    embedding_batch_size: int = 1,
 ) -> EvidenceGraph:
+    if type(embedding_batch_size) is not int or embedding_batch_size < 1:
+        raise ValueError("embedding_batch_size must be a positive integer")
     rows = []
     for doc in documents:
         key = (
@@ -317,4 +333,5 @@ async def build_document_graph(
         extractor=extractor,
         embeddings=embeddings,
         threshold=0.7 if long else 0.5,
+        embedding_batch_size=embedding_batch_size,
     )

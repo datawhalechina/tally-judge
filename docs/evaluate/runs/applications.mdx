@@ -1,94 +1,190 @@
 ---
 title: 接入自己的应用
-description: 用同一份题集调用应用，把真实回答和召回结果交给指标评分。
+description: 用同一份题集调用 Python 函数、HTTP 接口、命令行程序或 Dify 应用，并在严格隔离参考答案的前提下计算得分。
 ---
 
-当题集里只有用户问题与参考数据时，可以用 `@experiment` 或内置运行器逐题调用被测应用，采集它本次实际生成的回答、检索结果或轨迹并立即评分；若手里已有保存好的历史输出，直接用 `Evaluator` 即可（见[给第一条 RAG 回答评分](/evaluate/rag/quickstart)）。
+当评测集中只有用户问题与参考答案时，可以用 `@experiment` 或内置运行器（Runner）逐题调用被测应用，现场采集它返回的回答、检索上下文或工具调用轨迹并立即评分；若手头已有保存好的历史输出，直接使用 `Evaluator` 即可（见 **[第一次本地评测](/evaluate/quickstart)**）。
 
-下面的示例自带两道图书馆问答和本地 Python 函数，无需启动外部服务或准备模型密钥。
+## 字段归属与防串味隔离
 
-## 用两道题跑一次应用
+在应用评测模式下，引擎强制划分**评测控制字段**与**应用产出字段**的归属权——即使被测应用在返回字典中夹带了同名的 `reference` 或 `expected_tools`，评分时也绝不会被采用：
 
-下面的图书馆问答应用用本地索引回答问题。一条借期规定已经过时，题集保留了现行规定和它的文档 ID。先[安装 TallyJudge](/evaluate/installation)，把下面的代码保存为 `evaluate_app.py`。示例使用 Python 函数，无需启动服务。
+<Frame caption="字段防串味边界：标准答案与期望轨迹强制取自原始题集，回答与召回结果优先取自应用输出">
+  ![应用评测字段归属隔离](/images/evaluate/field-isolation.svg)
+</Frame>
 
-```python
-from tallyjudge import Dataset, create_metric, experiment
+## 用两道题跑通本地应用评测
 
-index = {
-    "哪天闭馆？": ("hours", "周一"),
-    "可以借多久？": ("old-loans", "7天"),
-}
-cases = Dataset.from_records([
-    {"case_id": "hours", "user_input": "哪天闭馆？",
-     "reference": "周一", "reference_context_ids": ["hours"]},
-    {"case_id": "loans", "user_input": "可以借多久？",
-     "reference": "14天", "reference_context_ids": ["loans"]},
-])
+下面的示例自带两道图书馆问答和一个本地索引函数，其中“借期规定”模拟了线上索引未及时更新导致的过时回答。无需外部服务或模型密钥即可运行：
 
+<Steps>
+  <Step title="保存评测脚本 evaluate_app.py">
+    用 `@experiment` 装饰同步或异步函数。函数接收单条样本的副本，返回应用实际产出的字段字典（返回 `None` 则主动跳过该题评分）：
 
-@experiment
-def answer(row):
-    doc_id, passage = index[row["user_input"]]
-    return {
-        "response": passage,
-        "retrieved_contexts": [passage],
-        "retrieved_context_ids": [doc_id],
+    ```python evaluate_app.py
+    from tallyjudge import Dataset, create_metric, experiment
+
+    index = {
+        "哪天闭馆？": ("hours", "周一"),
+        "可以借多久？": ("old-loans", "7天"),
     }
+    cases = Dataset.from_records([
+        {
+            "case_id": "hours",
+            "user_input": "哪天闭馆？",
+            "reference": "周一",
+            "reference_context_ids": ["hours"],
+        },
+        {
+            "case_id": "loans",
+            "user_input": "可以借多久？",
+            "reference": "14天",
+            "reference_context_ids": ["loans"],
+        },
+    ])
 
 
-exact = create_metric("metric.text.exact_match")
-recall = create_metric("metric.retrieval.id_context_recall")
-run = answer.run(cases, metrics=[exact, recall])
-for row in run.rows:
-    print(row.case_id, row.task.output["response"],
-          row.metrics[exact.spec.id].value, row.metrics[recall.spec.id].value)
-```
+    @experiment(metadata={"app_version": "v1"})
+    def answer(row: dict) -> dict:
+        doc_id, passage = index[row["user_input"]]
+        return {
+            "response": passage,
+            "retrieved_contexts": [passage],
+            "retrieved_context_ids": [doc_id],
+        }
 
-在脚本所在目录运行：
 
-<CodeGroup>
+    exact = create_metric("metric.text.exact_match")
+    recall = create_metric("metric.retrieval.id_context_recall")
+    run = answer.run(cases, metrics=[exact, recall])
 
-```bash pip
-python evaluate_app.py
-```
+    for row in run.rows:
+        print(
+            row.case_id,
+            row.task.output["response"],
+            row.metrics[exact.spec.id].value,
+            row.metrics[recall.spec.id].value,
+        )
+    ```
+  </Step>
+  <Step title="运行并核对应用输出与指标得分">
+    <CodeGroup>
 
-```bash uv
-uv run python evaluate_app.py
-```
+    ```bash uv
+    uv run python evaluate_app.py
+    ```
 
-</CodeGroup>
+    ```bash pip
+    python evaluate_app.py
+    ```
 
-脚本依次打印样本 ID、应用回答、答案完全匹配得分和参考文档 ID 召回率。
+    </CodeGroup>
 
-```text
-hours 周一 1.0 1.0
-loans 7天 0.0 0.0
-```
+    标准输出：
 
-把 `index[...]` 换成检索和作答的调用即可。向应用传入问题，按召回顺序返回实际使用的文本、文档 ID 和最终答案。`reference` 和 `reference_context_ids` 留在题集中供指标评分。为每题指定长期稳定的 `case_id`，换应用版本或重排题目后还能找到同一道题。
+    ```text
+    hours 周一 1.0 1.0
+    loans 7天 0.0 0.0
+    ```
 
-## 选择接入方式
+    `loans` 命中了过时切片 `old-loans`，因此检索 ID 召回率与答案精确匹配同时得 `0.0`。建议为每道样本保留长期稳定的 `case_id`，以便后续升级应用后按题配对比较。
+  </Step>
+</Steps>
 
-- **Python 函数**用 `@experiment` 包装。返回字段字典即可评分，返回 `None` 表示跳过该题。异步运行时使用 `await answer.arun(...)`。
-- **HTTP 服务**先启动能接收 JSON POST 的端点。`runner.http.json` 发送指定的输入列，端点返回如 `{"response": "周一"}` 的 JSON 对象。
-- **命令行程序**使用 `runner.command.json`。每道题启动一个子进程，从标准输入读取一条样本，向标准输出写一个 JSON 结果对象，诊断日志写入标准错误。
+## 四种接入方式切换
 
-例如，自己的 HTTP 服务已经能处理 `{"user_input": "哪天闭馆？"}` 时，沿用上例的 `cases` 和 `exact`，将函数调用替换为：
+除直接包装 Python 函数外，TallyJudge 内置了面向 HTTP 服务、命令行子进程与 Dify 平台的运行器，均传给 `experiment(runner)` 即可复用同一套题集和指标：
+
+<Tabs sync={false}>
+  <Tab title="Python 同步 / 异步函数">
+    适合与应用处于同一 Python 仓库的模块。在异步框架或已存在事件循环的环境中调用 `await answer.arun(...)`：
+
+    ```python
+    from tallyjudge import experiment
+
+    @experiment(metadata={"retriever_top_k": 3})
+    async def ask_rag(row: dict) -> dict:
+        docs, reply = await my_rag_pipeline(row["user_input"])
+        return {
+            "response": reply,
+            "retrieved_contexts": [d.text for d in docs],
+            "retrieved_context_ids": [d.id for d in docs],
+        }
+
+    # run = await ask_rag.arun(cases, metrics=[exact, recall])
+    ```
+  </Tab>
+
+  <Tab title="HTTP JSON 接口">
+    适合评测独立部署的微服务（任意语言实现）。默认只将 `input_fields=['user_input']` 以 JSON POST 发送至目标 URL，避免把题集里的 `reference` 泄露给被测服务：
+
+    ```python
+    from tallyjudge import create_runner, experiment
+
+    service = experiment(
+        create_runner(
+            "runner.http.json",
+            url="http://127.0.0.1:8000/answer",
+            input_fields=["user_input"],
+            headers={"Authorization": "Bearer local-dev-token"},
+            timeout=30.0,
+        )
+    )
+    run = service.run(cases, metrics=[exact])
+    ```
+  </Tab>
+
+  <Tab title="命令行脚本 / 二进制">
+    每条样本启动一个独立子进程，通过 `stdin` 传入选中字段的 JSON，从 `stdout` 读取应用输出的 JSON 对象（还支持 `template` 沙箱工作目录拷贝与产物文件采集，详见 **[运行器协议](/plugins/runners)**）：
+
+    ```python
+    from tallyjudge import create_runner, experiment
+
+    cli_app = experiment(
+        create_runner(
+            "runner.command.json",
+            command=["python", "answer_worker.py"],
+            input_fields=["user_input"],
+        )
+    )
+    run = cli_app.run(cases, metrics=[exact])
+    ```
+  </Tab>
+
+  <Tab title="Dify Agent 平台">
+    安装 `tallyjudge[dify]` 并设置环境变量 `DIFY_API_KEY` 后，可直接流式请求已发布的 Dify Agent，并按需连同工具调用轨迹 `trace` 一并抓回（完整截图指引见 **[接入 Dify](/plugins/dify)**）：
+
+    ```python
+    from tallyjudge import create_runner, experiment
+
+    dify_app = experiment(
+        create_runner(
+            "runner.dify.agent",
+            include_trace=True,
+            include_content=True,
+        )
+    )
+    # run = dify_app.run(cases, metrics=[...])
+    ```
+  </Tab>
+</Tabs>
+
+## 并发控制与步骤超时
+
+调用线上服务时，可通过 `ExecutionConfig` 控制并发度与单步时限：
 
 ```python
-from tallyjudge import create_runner, experiment
+from tallyjudge import ExecutionConfig
 
-service = experiment(create_runner("runner.http.json", url="http://127.0.0.1:8000/answer"))
-run = service.run(cases, metrics=[exact])
-print(run.row_for("loans").task)
+run = answer.run(
+    cases,
+    metrics=[exact, recall],
+    config=ExecutionConfig(max_concurrency=4, timeout=30.0),
+)
 ```
 
-把 URL 换成实际端点。使用命令行程序时，换成 `create_runner("runner.command.json", command=["python", "answer.py"])`，其中 `answer.py` 是你准备好的脚本。
+:::warning[为同步网络客户端显式设置请求超时]
+同步的 `@experiment` 函数在工作线程中执行。即使评测调度器在 `timeout` 到期后将步骤标为超时，线程内未设时限的阻塞网络 I/O 仍可能在后台等待。若超过 `cleanup_timeout`（默认 5 秒）仍未退出，调度器会安全停止后续派发并在 `run.cleanup_warnings` 中记录该步骤。请始终在 HTTP 或模型客户端上同时配置请求级超时。
+:::
 
-两种运行器默认只发送 `user_input`。应用还需要语言等信息时，用 `input_fields=["user_input", "language"]` 指定全部输入列。参考答案留在样本中用于评分。[运行器参考](/plugins/runners)
-
-## 并发与请求超时
-
-当两道题要同时调用同一个服务时，可以给 `answer.run(...)` 传入 `config=ExecutionConfig(max_concurrency=2)`。`ExecutionConfig` 从 `tallyjudge` 导入。同步的 `@experiment` 函数和函数指标在工作线程中运行，异步函数在评测的事件循环中运行。
-
-对可能阻塞的网络请求，请同时设置客户端的请求超时。评测超时后，已经在线程中开始的 I/O 仍可能继续。若线程在 `cleanup_timeout` 内没有退出，评测会停止调度并记录清理警告。运行结束后，`run.row_for("loans").task` 保留该题的执行状态和输出。要比较两版应用，请继续阅读[保存与比较结果](/evaluate/runs/results)。
+完成一次应用运行后，继续阅读 **[保存与比较两次运行](/evaluate/runs/results)** 定位两版应用之间的逐题进退。

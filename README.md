@@ -185,16 +185,20 @@ async def make_testset(judge: LanguageModel, path: Path) -> Dataset:
 可以将数据集、模型客户端（`client = "openai:AsyncOpenAI"`）、指标、字段映射与运行器写入 `suite.toml`，直接通过命令行复跑、叠加模型配置（`--overlay`）或分析存档：
 
 ```bash
-uv run tallyjudge metrics list
-uv run tallyjudge run --input samples.jsonl --metric metric.text.exact_match --store runs
+uv run tallyjudge metrics list --format table
+uv run tallyjudge plugins list --kind importer --format table
+uv run tallyjudge run --input samples.jsonl --metric metric.text.exact_match --store runs --format table
 uv run tallyjudge suite show suite.toml --overlay other-model.toml
-uv run tallyjudge suite run suite.toml --store runs --no-inputs
-uv run tallyjudge runs show RUN_ID --store runs
+uv run tallyjudge suite run suite.toml --store runs --cache scores.sqlite --format table
+uv run tallyjudge runs list --store runs --format table
+uv run tallyjudge runs show RUN_ID --store runs --format table
+uv run tallyjudge runs check RUN_ID --store runs --min-coverage 1.0 --max-errors 0 --format table
+uv run tallyjudge runs compare BASELINE_ID CANDIDATE_ID --store runs --fail-on-regression --format table
 uv run tallyjudge runs analyze RUN_ID --store runs --analyzer analyzer.summary.by_field --option field=topic
 uv run tallyjudge manifest my_plugin_package
 ```
 
-`run` 和 `suite run` 在正常完成（即使单题评分失败）时退出码为 `0`，未完整结束或配置读取失败为 `1`，命令行参数错误为 `2`，外部中断为 `130`。务必同时检查输出的 `coverage` 与 `mean`。详见 [Suite 教程](https://datawhalechina.github.io/tally-judge/evaluate/runs/suites/)与 [CLI 参考](https://datawhalechina.github.io/tally-judge/evaluate/reference/cli/)。
+所有查询与执行命令默认输出结构化 JSON（便于脚本管道解析），传入 `--format table` 切换为终端对齐表格。`run` 和 `suite run` 在正常完成（即使单题评分失败）时退出码为 `0`；CI 中请配合 `runs check` 或 `runs compare --fail-on-regression`（未达门槛或出现退步返回退出码 `1`）。命令行参数错误退出码为 `2`，外部中断为 `130`。详见 [Suite 教程](https://datawhalechina.github.io/tally-judge/evaluate/runs/suites/)与 [CLI 参考](https://datawhalechina.github.io/tally-judge/evaluate/reference/cli/)。
 
 ### 存储、对比、分析与提示词优化
 

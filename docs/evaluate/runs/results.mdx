@@ -1,0 +1,131 @@
+---
+title: 保存与比较两次运行
+sidebar:
+  label: 保存与比较结果
+description: 持久化评测运行存档，通过 CLI 表格或 Python API 按题配对比较两版应用，精准定位退步样本。
+---
+
+总均分持平甚至小幅上升时，新版应用仍可能修好了新题却把原本答对的老题改错。将每次运行保存到本地并保持稳定的 `case_id`，就能随时读回任意两次实验，按题统计胜平负（`wins / ties / losses`）并直接揪出退步样本。
+
+本页示例自带两道图书馆问答和两版模拟应用，仅需基础核心包即可离线跑通。
+
+## 保存两版实验并定位退步题目
+
+<Steps>
+  <Step title="运行两版应用并写入本地存储 runs/">
+    保存以下代码为 `compare_library.py` 并运行。`v1` 两题全对，`v2` 的借期回答退步成了 `"7天"`：
+
+    ```python compare_library.py
+    from tallyjudge import (
+        Dataset,
+        compare_experiments,
+        create_metric,
+        create_storage_backend,
+        experiment,
+    )
+
+    cases = Dataset.from_records([
+        {"case_id": "hours", "user_input": "哪天闭馆？", "reference": "周一"},
+        {"case_id": "loans", "user_input": "可以借多久？", "reference": "14天"},
+    ])
+    exact = create_metric("metric.text.exact_match")
+    key = exact.spec.id
+    store = create_storage_backend("storage.local.jsonl", root="runs")
+
+
+    def run_version(version: str, loan_answer: str) -> str:
+        answers = {"哪天闭馆？": "周一", "可以借多久？": loan_answer}
+
+        @experiment(metadata={"app_version": version})
+        def answer(row: dict) -> dict:
+            return {"response": answers[row["user_input"]]}
+
+        return answer.run(cases, metrics=[exact], backend=store).run_id
+
+
+    old_id = run_version("v1", "14天")
+    new_id = run_version("v2", "7天")
+    print("baseline:", old_id)
+    print("candidate:", new_id)
+
+    old, new = store.load_run(old_id), store.load_run(new_id)
+    report = compare_experiments(old, new)
+    summary = report.metrics[key]
+    print(f"paired={summary.paired} wins={summary.wins} ties={summary.ties} losses={summary.losses}")
+
+    for row in report.rows:
+        delta = row.metrics[key].delta
+        if delta is not None and delta < 0:
+            print(
+                f"退步题目: {row.case_id} | "
+                f"旧版={row.left_task.output['response']} -> 新版={row.right_task.output['response']} "
+                f"(delta={delta:+.1f})"
+            )
+    ```
+  </Step>
+
+  <Step title="在 Python 或 CLI 表格中查看对比报告">
+    <Tabs param="view">
+      <Tab title="Python 脚本输出">
+        运行 `python compare_library.py`：
+
+        ```text
+        baseline: 6f8d3e1a-...
+        candidate: 9a2c41b0-...
+        paired=2 wins=0 ties=1 losses=1
+        退步题目: loans | 旧版=14天 -> 新版=7天 (delta=-1.0)
+        ```
+      </Tab>
+
+      <Tab title="CLI 一键列出与对比">
+        对于任何已保存在 `runs/` 目录下的存档，无需额外编写对比脚本，直接用 `runs list` 和 `runs compare` 查看对齐表格：
+
+        ```bash
+        tallyjudge runs list --store runs --format table
+        tallyjudge runs compare <BASELINE_ID> <CANDIDATE_ID> --store runs --format table
+        ```
+
+        终端输出：
+
+        ```text
+        compare (experiment): 6f8d3e1a-... -> 9a2c41b0-...
+
+        METRIC                   PAIRED    COVERAGE          WINS  TIES  LOSSES  MEAN DELTA
+        -----------------------  --------  ----------------  ----  ----  ------  ----------
+        metric.text.exact_match  2 (2->2)  100.0% -> 100.0%  0     1     1       -0.5000
+
+        CASE ID  METRIC                   LEFT    RIGHT   DELTA    CHANGES
+        -------  -----------------------  ------  ------  -------  -------
+        loans    metric.text.exact_match  1.0000  0.0000  -1.0000  -
+        ```
+
+        在 CI 中追加 `--fail-on-regression` 即可在出现 `losses > 0` 或有效配对减少时自动返回退出码 `1`。
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## 选择比较方式
+
+TallyJudge 提供两种语义严格的比较入口，分别对应不同的工程问题：
+
+| 比较函数 / CLI 模式 | 适用场景 | 配对校验规则 |
+| --- | --- | --- |
+| **`compare_experiments(left, right)`**<br />CLI：`runs compare ... --mode experiment`（默认） | **对比两版应用、检索参数或业务提示词**（通过 `@experiment` 或 Suite `[task]` 在同一份题集上运行） | 要求显式提供 `case_id`，且两侧题集控制输入、参考答案与指标配置完全一致；允许应用产出的 `response`、`retrieved_contexts`、`retrieved_context_ids`（或通过 `output_fields` 声明的输出列）不同。 |
+| **`compare_runs(left, right)`**<br />CLI：`runs compare ... --mode run` | **复核同一批固定回答的重评一致性**（排查在线裁判波动或回放一致性） | 要求样本输入、应用输出与指标配置快照全部一致，仅比较两次评分的数值差异 `delta = right - left`。 |
+
+:::note[注意分数方向对胜负的影响]
+`delta` 始终定义为 `右侧新分数 - 左侧基线分数`。`compare_experiments` 会自动读取指标的分数方向（`direction`）：对于精确匹配、忠实度等越高越好的指标，`delta < 0` 计入 `losses`；对于 `metric.rag.noise_sensitivity` 等**越低越好**的指标，`delta > 0`（噪声上升）才计入 `losses`。
+:::
+
+## 读回单题详情与深度分析
+
+打开任意历史存档 `run = store.load_run(run_id)` 后，先查 `run.run_status` 与 `run.summary[key]` 的 `coverage`、`mean` 和 `status_counts`，再用 `run.row_for("loans")` 读取该题的 `task.output` 与 `metrics[key]`（含 `reason`、`details` 与 `error`）。
+
+在此基础上，无需重新请求大模型即可进一步分析存档：
+
+<CardGroup cols={3}>
+  <Card title="按业务字段分组统计" href="/evaluate/runs/analysis#按专题分组" icon="layers" arrow>按专题、语种或难度拆解各子集的覆盖率与均分。</Card>
+  <Card title="检测裁判重跑波动" href="/evaluate/runs/analysis#检查重跑波动" icon="activity" arrow>对同一批回答重评多次，找出打分摇摆不定的样本 ID。</Card>
+  <Card title="核对人工标注一致率" href="/evaluate/runs/analysis#找出评分规则与人工判断的分歧" icon="user-check" arrow>计算指标得分与人工打分的一致率及分歧题目。</Card>
+</CardGroup>

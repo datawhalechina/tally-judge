@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" width="920" height="340" role="img" aria-label="TallyJudge 评测工作流总览：从数据或在线应用到确定性规则、大模型裁判与回归门禁">
+  <defs>
+    <marker id="ev-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4f46e5" />
+    </marker>
+    <marker id="ev-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#0284c7" />
+    </marker>
+    <marker id="ev-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <style>
+      .title { font: 600 13.5px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #0f172a; }
+      .sub { font: 500 11.5px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475569; }
+      .mono { font: 500 11px "Paper Mono", ui-monospace, SFMono-Regular, Consolas, monospace; fill: #1e293b; }
+      .badge { font: 600 11px Inter, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="340" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+
+  <text x="26" y="32" class="title">1. 输入与样本来源</text>
+  <text x="334" y="32" class="title">2. 执行与评分引擎</text>
+  <text x="652" y="32" class="title">3. 诊断报告与回归门禁</text>
+
+  <!-- Column 1: Inputs -->
+  <rect x="24" y="50" width="256" height="78" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5" />
+  <rect x="36" y="60" width="140" height="20" rx="4" fill="#dcfce7" />
+  <text x="44" y="74" class="badge" fill="#15803d">知识库切片 / 文档</text>
+  <text x="36" y="96" class="mono">EvidenceGraph + Synthesizer</text>
+  <text x="36" y="114" class="sub">生成带参考答案与证据 ID 的单跳/多跳题集</text>
+
+  <rect x="24" y="142" width="256" height="78" rx="10" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.5" />
+  <rect x="36" y="152" width="154" height="20" rx="4" fill="#e0f2fe" />
+  <text x="44" y="166" class="badge" fill="#0369a1">已有回答或平台日志</text>
+  <text x="36" y="188" class="mono">Dataset / Trace Importer</text>
+  <text x="36" y="206" class="sub">JSONL 样本，或 Dify / LangChain / OTLP 轨迹</text>
+
+  <rect x="24" y="234" width="256" height="82" rx="10" fill="#eef2ff" stroke="#818cf8" stroke-width="1.5" />
+  <rect x="36" y="244" width="154" height="20" rx="4" fill="#ffffff" stroke="#c7d2fe" />
+  <text x="44" y="258" class="badge" fill="#3730a3">在线或本地被测应用</text>
+  <text x="36" y="280" class="mono">@experiment / Runner / Suite</text>
+  <text x="36" y="298" class="sub">逐题调用函数、HTTP、CLI 或 Dify Agent</text>
+
+  <!-- Arrows 1 -> 2 -->
+  <path d="M 280 89 L 304 89 L 304 181 L 326 181" fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#ev-emerald)" />
+  <line x1="280" y1="181" x2="326" y2="181" stroke="#0284c7" stroke-width="1.8" marker-end="url(#ev-sky)" />
+  <path d="M 280 275 L 304 275 L 304 195 L 326 195" fill="none" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#ev-indigo)" />
+
+  <!-- Column 2: Engine -->
+  <rect x="334" y="50" width="266" height="266" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="350" y="74" class="mono" fill="#334155">MetricBinding · 字段防串味隔离</text>
+  <text x="350" y="92" class="sub">参考答案与期望锁死读题集，回答读实际输出</text>
+
+  <rect x="348" y="106" width="238" height="84" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+  <text x="360" y="126" class="badge" fill="#0f766e">本地确定性规则（0 模型成本）</text>
+  <text x="360" y="146" class="mono">text.* · retrieval.* · data.*</text>
+  <text x="360" y="164" class="mono">workflow.tool_* / final_state</text>
+  <text x="360" y="180" class="sub">核对精确匹配、检索 ID、工具实参与终态</text>
+
+  <rect x="348" y="200" width="238" height="102" rx="8" fill="#ffffff" stroke="#818cf8" stroke-width="1.2" />
+  <text x="360" y="220" class="badge" fill="#4338ca">大模型裁判与向量嵌入</text>
+  <text x="360" y="240" class="mono">rag.* · sql.* · conversation.*</text>
+  <text x="360" y="258" class="mono">custom.numeric / rubric / goal</text>
+  <text x="360" y="276" class="sub">支持 SQLite 评分缓存与 JSONL 无密钥回放</text>
+  <text x="360" y="292" class="sub">保留逐条陈述判定 details 与 token 用量</text>
+
+  <!-- Arrows 2 -> 3 -->
+  <line x1="600" y1="145" x2="644" y2="145" stroke="#4f46e5" stroke-width="2" marker-end="url(#ev-indigo)" />
+  <line x1="600" y1="245" x2="644" y2="245" stroke="#4f46e5" stroke-width="2" marker-end="url(#ev-indigo)" />
+
+  <!-- Column 3: Outputs -->
+  <rect x="652" y="50" width="244" height="82" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+  <text x="666" y="72" class="badge" fill="#0f172a">RunResult · 覆盖率与均分分离</text>
+  <text x="666" y="92" class="mono">coverage · mean · status_counts</text>
+  <text x="666" y="112" class="sub">有效零分计入均分，严格区分 undefined 与 error</text>
+
+  <rect x="652" y="144" width="244" height="82" rx="10" fill="#eef2ff" stroke="#818cf8" stroke-width="1.5" />
+  <text x="666" y="166" class="badge" fill="#3730a3">按题配对比较与运行分析</text>
+  <text x="666" y="186" class="mono">runs compare · analyzer.*</text>
+  <text x="666" y="206" class="sub">按 case_id 统计胜平负、分组均值与人工一致率</text>
+
+  <rect x="652" y="238" width="244" height="78" rx="10" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5" />
+  <text x="666" y="260" class="badge" fill="#b45309">CI 质量门禁与提示词优化</text>
+  <text x="666" y="280" class="mono">runs check · --fail-on-regression</text>
+  <text x="666" y="300" class="sub">拦截覆盖率跌落与逐题退步，留出集选优指令</text>
+</svg>

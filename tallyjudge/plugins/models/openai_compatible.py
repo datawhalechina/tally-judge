@@ -43,7 +43,9 @@ class OpenAICompatibleLanguageModel(LanguageModelBase):
         return self.config.structured_retries
 
     def config_snapshot(self) -> dict[str, Any]:
-        return self.config.model_dump(mode="json")
+        return self.config.model_dump(
+            mode="json", exclude={"transport_retries", "retry_backoff"}
+        )
 
     async def _acomplete(
         self, messages: Sequence[Message], records: list[RequestRecord]

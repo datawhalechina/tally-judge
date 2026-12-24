@@ -1,0 +1,72 @@
+---
+title: 按验收问题选择指标
+sidebar:
+  label: 指标选型矩阵
+description: 从业务验收问题与手头具备的数据出发，在全部 36 项内置指标中选择本地确定性规则或大模型裁判。
+---
+
+选择评测指标只需确认两件事：**你要验收系统的哪一环**（检索排序、回答依据、工具实参还是业务终态），以及**手头具备哪些对照数据**（是否有参考答案、证据块 ID 或完整工具轨迹）。
+
+下表按五大业务场景收录全部 **36 项内置指标**。徽章标明了每项指标的运行成本与依赖：
+<Badge variant="success">本地零成本</Badge> 无需任何模型密钥；<Badge variant="accent">LLM 裁判</Badge> 需注入语言模型；<Badge color="purple">Embeddings</Badge> 需注入嵌入模型；<Badge variant="warning">扩展</Badge> 需安装对应可选依赖包。点击任一指标即可查看参数表与最小调用代码。
+
+## 1. RAG 检索与回答质量（16 项）
+
+| 你要验收的问题与手头材料 | 推荐指标 | 成本与依赖 |
+| --- | --- | --- |
+| 已有检索块 ID 与标注相关块 ID，想查**多找了多少无关块**或**漏了多少标准块** | [ID 精确率 `retrieval.id_context_precision`](/evaluate/reference/metrics#metricretrievalid_context_precision)<br />[ID 召回率 `retrieval.id_context_recall`](/evaluate/reference/metrics#metricretrievalid_context_recall) | <Badge variant="success">本地零成本</Badge> |
+| 没有对齐的块 ID，只有检索文本与参考证据文本，想在本地查排序与召回 | [文本精确率 `retrieval.text_context_precision`](/evaluate/reference/metrics#metricretrievaltext_context_precision)<br />[文本召回率 `retrieval.text_context_recall`](/evaluate/reference/metrics#metricretrievaltext_context_recall) | <Badge variant="success">本地零成本</Badge> <Badge variant="warning">text-distance</Badge> |
+| 只有问题与检索文本，想看整批召回资料是否切题 | [上下文相关性 `rag.context_relevance`](/evaluate/reference/metrics#metricragcontext_relevance) | <Badge variant="accent">LLM 裁判 × 2</Badge> |
+| 想检查**有用的检索块是否排在前列**（平均精确率 AP） | 对照参考答案：[有参考排序精确率 `rag.context_precision_with_reference`](/evaluate/reference/metrics#metricragcontext_precision_with_reference)<br />对照实际回答：[无参考排序精确率 `rag.context_precision_without_reference`](/evaluate/reference/metrics#metricragcontext_precision_without_reference) | <Badge variant="accent">LLM 裁判 × k</Badge> |
+| 有参考答案，想查其中的**事实陈述**或**关键实体**有多少能从检索文本找到 | 查事实陈述：[上下文召回 `rag.context_recall`](/evaluate/reference/metrics#metricragcontext_recall)<br />查专有实体：[实体召回 `rag.context_entity_recall`](/evaluate/reference/metrics#metricragcontext_entity_recall) | <Badge variant="accent">LLM 裁判 × 1~2</Badge> |
+| 没有参考答案，想逐句揪出回答中**缺乏检索依据的幻觉说法** | 逐陈述核对并留明细：[忠实度 `rag.faithfulness`](/evaluate/reference/metrics#metricragfaithfulness)<br />整段快速评级：[回答依据支撑度 `rag.response_groundedness`](/evaluate/reference/metrics#metricragresponse_groundedness) | <Badge variant="accent">LLM 裁判 × 2</Badge> |
+| 只有问题与实际回答，想检查是否**答非所问或含糊应付** | [回答相关性 `rag.answer_relevance`](/evaluate/reference/metrics#metricraganswer_relevance) | <Badge variant="accent">LLM</Badge> <Badge color="purple">Embeddings</Badge> |
+| 有参考答案，想评估整段回答是否答对，或拆解**错说（精确率）与漏说（召回率）** | 双路交换位置判整体：[答案准确度 `rag.answer_accuracy`](/evaluate/reference/metrics#metricraganswer_accuracy)<br />双向拆陈述算 P/R/F1：[事实正确性 `rag.factual_correctness`](/evaluate/reference/metrics#metricragfactual_correctness) | <Badge variant="accent">LLM 裁判 × 2~4</Badge> |
+| 既要核对事实陈述 F-beta，又要兼顾整段语义余弦相似度 | [综合正确性 `rag.answer_correctness`](/evaluate/reference/metrics#metricraganswer_correctness) | <Badge variant="accent">LLM</Badge> <Badge color="purple">可选 Embeddings</Badge> |
+| 回答出错了，想查错误说法是不是被检索进来的噪声段落带偏的（**越低越好 ↓**） | [噪声敏感度 `rag.noise_sensitivity`](/evaluate/reference/metrics#metricragnoise_sensitivity) | <Badge variant="accent">LLM × (2k+3)</Badge> <Badge variant="danger">↓ 越低越好</Badge> |
+
+:::tip[先定责检索还是生成？]
+用同一道退货题对比检索召回率与回答忠实度，可立即分清“没找回条款”和“找回了条款却答反了”，算例见 **[怎样选择 RAG 评测指标](/evaluate/rag/metrics)**。
+:::
+
+## 2. Agent 工具调用与业务终态（8 项）
+
+| 你要验收的问题与手头材料 | 推荐指标 | 成本与依赖 |
+| --- | --- | --- |
+| 核对期望的工具是否**全部成功调用过**，或成功调用中**有无多余工具** | 查漏调：[工具召回率 `workflow.tool_recall`](/evaluate/reference/metrics#metricworkflowtool_recall)<br />查多调：[工具精确率 `workflow.tool_precision`](/evaluate/reference/metrics#metricworkflowtool_precision) | <Badge variant="success">本地零成本</Badge> |
+| 要求工具调用的**名称、次数与先后顺序**完全符合标准流程 | [工具序列 `workflow.tool_sequence`](/evaluate/reference/metrics#metricworkflowtool_sequence) | <Badge variant="success">本地零成本</Badge> |
+| 要求传给工具的**订单号、金额等 JSON 实参**完全正确 | [工具参数匹配 `workflow.tool_arguments`](/evaluate/reference/metrics#metricworkflowtool_arguments) | <Badge variant="success">本地零成本</Badge> |
+| 想发现反复报错重试或绕弯子导致的**步骤冗余** | [步骤效率 `workflow.step_efficiency`](/evaluate/reference/metrics#metricworkflowstep_efficiency) | <Badge variant="success">本地零成本</Badge> |
+| 严禁触碰高危工具（如删库、直接扣款），**即使调用失败也算违规** | [禁用工具检查 `workflow.forbidden_tools`](/evaluate/reference/metrics#metricworkflowforbidden_tools) | <Badge variant="success">本地零成本</Badge> |
+| 从数据库或业务接口读回了执行后的真实状态，核对关键字段路径是否达标 | [最终业务状态 `workflow.final_state`](/evaluate/reference/metrics#metricworkflowfinal_state) | <Badge variant="success">本地零成本</Badge> |
+| 目标是自然语言，想结合成功工具返回的 `result` 判定任务是否真正办成 | [目标完成度 `workflow.goal_completion`](/evaluate/reference/metrics#metricworkflowgoal_completion) | <Badge variant="accent">LLM 裁判 × 1</Badge> |
+
+关于“提交了退款工具调用”与“订单状态真正变成已退款”的联动验收，见 **[Agent 评测快速开始](/evaluate/agent)**。
+
+## 3. 多轮对话（1 项）
+
+| 你要验收的问题与手头材料 | 推荐指标 | 成本与依赖 |
+| --- | --- | --- |
+| 按发言顺序保存了 `messages`，想检查跨轮上下文记忆、追问澄清或服务规范 | [多轮对话准则 `conversation.criteria`](/evaluate/reference/metrics#metricconversationcriteria) | <Badge variant="accent">LLM 裁判 × 1</Badge> |
+
+示例见 **[多轮对话评测](/evaluate/conversation)**。
+
+## 4. Text2SQL 查询与结果表（2 项）
+
+| 你要验收的问题与手头材料 | 推荐指标 | 成本与依赖 |
+| --- | --- | --- |
+| 已有两条 SQL 在同一测试库跑出的带表头 CSV，按行或按列核算匹配度 | [结果表比较 `data.table_comparison`](/evaluate/reference/metrics#metricdatatable_comparison) | <Badge variant="success">本地零成本</Badge> <Badge variant="warning">table-comparison</Badge> |
+| 无需连接数据库，请裁判结合表结构判断候选 SQL 与参考 SQL 的逻辑是否等价 | [SQL 语义等价 `sql.semantic_equivalence`](/evaluate/reference/metrics#metricsqlsemantic_equivalence) | <Badge variant="accent">LLM 裁判 × 1</Badge> |
+
+两种方式如何互补排查 `COUNT(*)` vs `SUM(quantity)` 等隐蔽错误，见 **[Text2SQL 评测](/evaluate/text2sql)**。
+
+## 5. 通用文本与自定义业务规则（9 项）
+
+| 你要验收的问题与手头材料 | 推荐指标 | 成本与依赖 |
+| --- | --- | --- |
+| 编号、枚举值或固定话术需**逐字符一致**或**包含关键子串** | [完全匹配 `text.exact_match`](/evaluate/reference/metrics#metrictextexact_match)<br />[子串包含 `text.string_presence`](/evaluate/reference/metrics#metrictextstring_presence) | <Badge variant="success">本地零成本</Badge> |
+| 允许轻微拼写差异，或希望按嵌入向量衡量语义接近度（可设二值阈值） | 字符距离：[字符串相似度 `text.string_similarity`](/evaluate/reference/metrics#metrictextstring_similarity)<br />向量余弦：[语义相似度 `text.semantic_similarity`](/evaluate/reference/metrics#metrictextsemantic_similarity) | <Badge variant="warning">text-distance</Badge> 或 <Badge color="purple">Embeddings</Badge> |
+| 按团队自定义自然语言 `criteria` 打数值分、离散等级投票或归入指定分类标签 | [自定义数值裁判 `custom.numeric`](/evaluate/reference/metrics#metriccustomnumeric)<br />[自定义分类裁判 `custom.categorical`](/evaluate/reference/metrics#metriccustomcategorical) | <Badge variant="accent">LLM × strictness</Badge> |
+| 按**五档评分量表（1～5 级）**给出分数与评语（全局统一量表或每题独立量表） | 无参考答案：[无参考量表 `custom.rubric_without_reference`](/evaluate/reference/metrics#metriccustomrubric_without_reference)<br />对照参考答案：[有参考量表 `custom.rubric_with_reference`](/evaluate/reference/metrics#metriccustomrubric_with_reference)<br />每题自带量表：[逐题量表 `custom.instance_rubric`](/evaluate/reference/metrics#metriccustominstance_rubric) | <Badge variant="accent">LLM 裁判 × 1</Badge> |
+
+如果验收逻辑可以直接写成确定性的 Python 代码（如正则提取、JSON 结构核对、数值误差范围），使用 `@numeric_metric`、`@categorical_metric` 或 `@ranking_metric` 装饰器即可零成本运行，做法见 **[自定义业务评分规则](/evaluate/runs/scoring-rules)**。

@@ -1,0 +1,155 @@
+---
+title: 用配置文件复跑评测
+sidebar:
+  label: Suite 套件复跑
+description: 用 JSONL 固定样本、用 TOML 声明模型与指标映射，通过轻量 Overlay 一键切换模型或开启评分缓存。
+---
+
+想把一套评测交给同事或 CI 流水线稳定复跑时，无需分发自定义 Python 脚本：只需一份保存样本的 `samples.jsonl` 和一份声明评测配置的 `suite.toml`，即可直接从命令行或 Python 执行、叠加模型覆盖文件（`--overlay`）并持久化结果。
+
+本页前三节全部在本地离线运行，无需 API 密钥；最后一节连接在线裁判服务时再配置模型凭据。
+
+## 快速跑通第一份 Suite
+
+<Steps>
+  <Step title="准备样本文件 samples.jsonl">
+    在空目录新建 UTF-8 编码的 `samples.jsonl`（每行一个 JSON 对象，空白行会自动跳过）。这里特意保留业务常见的列名 `answer`：
+
+    ```jsonl samples.jsonl
+    {"case_id":"hours","user_input":"哪天闭馆？","answer":"周一","reference":"周一"}
+    {"case_id":"loans","user_input":"可以借多久？","answer":"7天","reference":"14天"}
+    ```
+  </Step>
+
+  <Step title="编写主配置 suite.toml">
+    在同一目录新建 `suite.toml`。`dataset.path` 相对于主 TOML 所在目录解析；`input_map` 把样本的 `"answer"` 列映射给指标要求的 `response` 参数：
+
+    ```toml suite.toml
+    id = "suite.library.answers"
+    revision = "1"
+
+    [dataset]
+    path = "samples.jsonl"
+
+    [metrics.exact]
+    plugin = "metric.text.exact_match"
+    input_map = { response = "answer" }
+    ```
+  </Step>
+
+  <Step title="从命令行或 Python 运行套件">
+    <Tabs param="runner">
+      <Tab title="命令行（表格或 JSON）">
+        先用 `suite show` 预览生效配置，再用 `suite run` 执行评分并存入 `runs/` 目录：
+
+        ```bash
+        tallyjudge suite show suite.toml
+        tallyjudge suite run suite.toml --store runs --format table
+        ```
+
+        终端输出：
+
+        ```text
+        run_id: 012bae8a-e2d7-4ef2-940d-d8d07ce9bcab  status: completed  suite: suite.library.answers@1
+
+        METRIC  VALID  COVERAGE  MEAN / LABELS  UNDEFINED  ERRORS
+        ------  -----  --------  -------------  ---------  ------
+        exact   2/2    100.0%    0.5000         0          0
+        ```
+
+        不加 `--format table` 时默认输出完整结构化 JSON，适合脚本管道与版本存档；随时可用 `tallyjudge runs list --store runs --format table` 查看历史运行。
+      </Tab>
+
+      <Tab title="Python API">
+        ```python run_suite.py
+        from tallyjudge import Suite
+
+        result = Suite.load("suite.toml").run()
+        print(result.metadata["suite"])
+        print(result.summary["exact"]["mean"], result.summary["exact"]["coverage"])
+        print(result.row_for("loans").metrics["exact"].value)
+        ```
+
+        标准输出：
+
+        ```text
+        {'id': 'suite.library.answers', 'revision': '1'}
+        0.5 1.0
+        0.0
+        ```
+
+        传入 `run(backend=store)` 即可像 CLI 一样把结果持久化到存储后端。
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## 用 Overlay 轻量切换裁判模型或执行策略
+
+在不改动主配置文件的前提下，可以用 `--overlay` 叠加一份或多份局部配置（例如切换更强的裁判模型、开启 SQLite 评分缓存或收紧并发度）。
+
+新建使用裁判模型的主配置 `judge.toml`：
+
+```toml judge.toml
+id = "suite.library.accuracy"
+revision = "1"
+
+[dataset]
+path = "samples.jsonl"
+
+[models.judge]
+plugin = "model.openai_compatible.chat_completions"
+client = "openai:AsyncOpenAI"
+model = "gpt-4.1-mini"
+temperature = 0.0
+
+[metrics.accuracy]
+plugin = "metric.rag.answer_accuracy"
+llm = "judge"
+input_map = { response = "answer" }
+
+[execution]
+max_concurrency = 8
+```
+
+再新建一份仅修改模型名、并发度并挂载本地评分缓存的覆盖文件 `gpt41-cached.toml`：
+
+```toml gpt41-cached.toml
+# 同插件覆盖只需写变更字段，plugin 与 client 会自动继承主配置
+[models.judge]
+model = "gpt-4.1"
+transport_retries = 2
+
+[execution]
+max_concurrency = 4
+
+[cache]
+plugin = "cache.local.sqlite"
+path = "scores.sqlite"
+```
+
+无需密钥即可在本地用 `suite show` 核对合并后的最终配置：
+
+```bash
+tallyjudge suite show judge.toml --overlay gpt41-cached.toml
+```
+
+| 合并后的配置路径 | `judge.toml` 主配置 | 叠加 `gpt41-cached.toml` 后 |
+| --- | --- | --- |
+| `models.judge.plugin` / `client` | `openai_compatible...` / `openai:AsyncOpenAI` | 自动保留不变 |
+| `models.judge.model` | `"gpt-4.1-mini"` | `"gpt-4.1"` |
+| `models.judge.transport_retries` | 未设置（默认 `0`） | `2` |
+| `execution` | `{ "max_concurrency": 8 }` | `{ "max_concurrency": 4 }`（若主配置有 `timeout` 也会保留） |
+| `cache.path` | 未启用 | `"scores.sqlite"` |
+
+:::tip[同插件局部合并 vs 跨插件整项替换]
+当覆盖文件中的 `[models.<名称>]` 或 `[metrics.<名称>]` **省略了 `plugin`（或 `plugin` 与主配置相同）**时，Suite 会按字段合并并保留未重写的 `client`、`input_map` 等设置；当覆盖文件**显式指定了另一个不同的 `plugin`**（例如把在线 `openai_compatible` 替换成离线回放 `model.replay.jsonl`）时，则会整项替换，避免旧插件专属参数残留报错。
+:::
+
+安装 `tallyjudge[openai]` 并导出 `OPENAI_API_KEY` 后，即可直接运行（也可在命令行临时通过 `--cache scores.sqlite` 指定缓存文件）：
+
+```bash
+tallyjudge suite run judge.toml --overlay gpt41-cached.toml --store runs --format table
+```
+
+全部可用配置项（包括 `[task]` 应用运行器与 `[events]` 事件追踪）详见 **[Suite TOML 字段参考](/evaluate/reference/suite-config)**，命令行退出码见 **[CLI 命令参考](/evaluate/reference/cli)**。

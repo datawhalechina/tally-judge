@@ -132,6 +132,8 @@ from tallyjudge import Evaluator, Suite
 from tallyjudge.cli import main
 from tallyjudge.registry import registry
 assert main(['metrics', 'list']) == 0
+assert main(['plugins', 'list']) == 0
+assert main(['plugins', 'list', '--format', 'table']) == 0
 assert {spec.id for spec in registry.list(kind='synthesis')} == {
     'synthesis.testset.single_hop', 'synthesis.testset.multi_hop', 'synthesis.testset.mixed', 'synthesis.testset.rag',
 }
